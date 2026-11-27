@@ -79,6 +79,33 @@ body {
   background: var(--carpeta-viva);
 }
 
+.masthead-actualizado {
+  margin: 0.35rem 0 0;
+  font-size: 0.85rem;
+  color: var(--texto-apagado);
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.latido {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #3ecf6f;
+  box-shadow: 0 0 6px rgba(62, 207, 111, 0.8);
+  animation: latido 2.2s ease-in-out infinite;
+}
+
+@keyframes latido {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .latido { animation: none; }
+}
+
 /* ---------- Layout ---------- */
 
 .layout {

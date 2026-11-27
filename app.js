@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const D = window.SITE_DATA;
+  let D = null;
   const PAISES = D.paises;
 
   const $ = (id) => document.getElementById(id);
@@ -83,7 +83,12 @@
     const fmtFecha = (d) => d.toLocaleDateString("es", { day: "numeric", month: "long", year: "numeric" });
     $("masthead-fechas").textContent = fmtFecha(f1) + " – " + fmtFecha(f2);
     $("masthead-modalidad").textContent = "Gimnasia artística masculina";
-    $("pie-actualizado").textContent = "Notas actualizadas el " + D.actualizado;
+    const vivo = document.getElementById("actualizado-hace");
+    if (vivo) {
+      vivo.textContent = hace(D.actualizado);
+      vivo.hidden = false;
+    }
+    $("pie-actualizado").textContent = "Notas del sitio oficial al " + D.actualizado;
   }
 
   /* ---------- filters ---------- */
@@ -268,11 +273,46 @@
     else pintarMedallero();
   }
 
+  function hace(actualizado) {
+    const min = Math.max(0, Math.round((Date.now() - new Date(actualizado + ":00").getTime()) / 60000));
+    if (min < 1) return "hace unos segundos";
+    if (min === 1) return "hace 1 minuto";
+    if (min < 60) return "hace " + min + " minutos";
+    return "hace " + Math.round(min / 60) + " h";
+  }
+
+  function cargarDatos() {
+    return fetch("data.json", { cache: "no-store" })
+      .then((r) => {
+        if (!r.ok) throw new Error(r.status);
+        return r.json();
+      })
+      .then((datos) => {
+        if (D && datos.actualizado === D.actualizado) return false;
+        const primeraVez = !D;
+        D = datos;
+        window.SITE_DATA = datos;
+        if (primeraVez) {
+          pintarMasthead();
+          repintarFiltros();
+          mostrarVista();
+        } else {
+          document.title = document.title.replace(/ \d+$/, "");
+          repintarFiltros();
+          refrescar();
+        }
+        return true;
+      })
+      .catch((e) => {
+        console.error("No se pudo cargar data.json", e);
+        return false;
+      });
+  }
+
   /* ---------- init ---------- */
 
   function init() {
-    pintarMasthead();
-    repintarFiltros();
+    cargarDatos();
 
     selCategoria.addEventListener("change", repintarFiltros);
     buscar.addEventListener("input", refrescar);
@@ -286,8 +326,6 @@
     $("tab-general").addEventListener("click", () => { vista = "general"; mostrarVista(); });
     $("tab-aparatos").addEventListener("click", () => { vista = "aparatos"; mostrarVista(); });
     $("tab-medallero").addEventListener("click", () => { vista = "medallero"; mostrarVista(); });
-
-    mostrarVista();
   }
 
   init();

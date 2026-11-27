@@ -2,7 +2,10 @@ name: update-results
 
 on:
   schedule:
-    - cron: "* * * * *"
+    # GitHub's scheduler only reliably honors 5-minute intervals;
+    # the page itself re-fetches every 60s, so viewers still see
+    # new results within about a minute of them being published.
+    - cron: "*/5 * * * *"
   workflow_dispatch:
 
 permissions:
