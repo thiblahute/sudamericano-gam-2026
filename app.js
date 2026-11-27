@@ -281,22 +281,14 @@
     return "hace " + Math.round(min / 60) + " h";
   }
 
-  const DATA_URLS = [
-    "https://cdn.jsdelivr.net/gh/thiblahute/sudamericano-gam-2026@main/data.json",
-    "data.json",
-  ];
-
   function cargarDatos() {
     const estado = $("vacio-general");
     estado.textContent = "Cargando resultados…";
     estado.hidden = false;
-    const p = DATA_URLS.reduce(
-      (chain, url) => chain.catch(() => fetch(url, { cache: "no-store" }).then((r) => {
-        if (!r.ok) throw new Error(r.status);
-        return r.json();
-      })),
-      Promise.reject()
-    );
+    const p = fetch("data.json", { cache: "no-store" }).then((r) => {
+      if (!r.ok) throw new Error(r.status);
+      return r.json();
+    });
     return p
       .then((r) => {
         if (!r.ok) throw new Error(r.status);
