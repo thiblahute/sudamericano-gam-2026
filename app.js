@@ -282,13 +282,19 @@
   }
 
   function cargarDatos() {
+    const estado = $("vacio-general");
+    estado.textContent = "Cargando resultados…";
+    estado.hidden = false;
     return fetch("data.json", { cache: "no-store" })
       .then((r) => {
         if (!r.ok) throw new Error(r.status);
         return r.json();
       })
       .then((datos) => {
-        if (D && datos.actualizado === D.actualizado) return false;
+        if (D && datos.actualizado === D.actualizado) {
+          estado.hidden = true;
+          return false;
+        }
         const primeraVez = !D;
         D = datos;
         PAISES = datos.paises;
@@ -306,6 +312,7 @@
       })
       .catch((e) => {
         console.error("No se pudo cargar data.json", e);
+        estado.textContent = "No se pudieron cargar los resultados. Reintentando automáticamente…";
         return false;
       });
   }
