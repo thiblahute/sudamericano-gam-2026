@@ -155,9 +155,25 @@
   "subdivision": 2,
   "categoria": "PREINFANTIL GAM",
   "concurso": "III",
+  "modalidad": "SALTO",
+  "genero": "MASCULINO",
+  "file": "data/raw/sub2_PREINFANTIL_GAM_III_SALTO_MASCULINO.json"
+ },
+ {
+  "subdivision": 2,
+  "categoria": "PREINFANTIL GAM",
+  "concurso": "III",
   "modalidad": "SUELO",
   "genero": "MASCULINO",
   "file": "data/raw/sub2_PREINFANTIL_GAM_III_SUELO_MASCULINO.json"
+ },
+ {
+  "subdivision": 2,
+  "categoria": "PREINFANTIL GAM",
+  "concurso": "III",
+  "modalidad": "ASIMETRICAS",
+  "genero": "MASCULINO",
+  "file": "data/raw/sub2_PREINFANTIL_GAM_III_ASIMETRICAS_MASCULINO.json"
  },
  {
   "subdivision": 2,
