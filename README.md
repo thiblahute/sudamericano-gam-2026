@@ -2,7 +2,7 @@
 
 https://thiblahute.github.io/sudamericano-gam-2026/
 
-Men's results of the South American youth championship (Santa Cruz de la
+Results (girls and boys, every category published) of the South American youth championship (Santa Cruz de la
 Sierra, Bolivia, 26 to 29 November 2026), mirrored from the official
 [CONSUGISOFT results](https://consugi.consugisoft.com/Artistica/152), built
 for phones.

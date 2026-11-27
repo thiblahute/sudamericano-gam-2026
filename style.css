@@ -48,6 +48,31 @@ a { color: var(--azul); }
   color: var(--led);
 }
 .sub { margin: 4px 0 0; font-size: 14px; }
+
+/* gender switch, and level switch when a gender has several categories */
+.seg {
+  display: flex;
+  gap: 4px;
+  margin-top: 10px;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--fila);
+}
+.seg[hidden] { display: none; }
+.seg a {
+  flex: 1;
+  padding: 8px 10px;
+  border-radius: 8px;
+  text-align: center;
+  color: var(--texto);
+  text-decoration: none;
+  font-weight: 650;
+  font-size: 15px;
+}
+.seg a[aria-current="page"] { background: var(--led); color: var(--tinta); }
+.seg.niveles { margin-top: 6px; }
+.seg.niveles a { padding: 6px 8px; font-size: 14px; font-weight: 600; }
+.seg a:focus-visible { outline: 2px solid var(--led); outline-offset: 2px; }
 .estado { margin: 6px 0 0; display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--apagado); }
 .punto { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--apagado); }
 .estado.vivo .punto { background: var(--verde); box-shadow: 0 0 6px var(--verde); animation: latido 2.4s ease-in-out infinite; }
@@ -234,6 +259,8 @@ tr.gimnasta td.c-p { font-size: 12px; color: var(--apagado); font-weight: 500; }
 /* ---------- wider screens ---------- */
 
 @media (min-width: 720px) {
+  .seg { display: inline-flex; }
+  .seg a { flex: none; padding-left: 24px; padding-right: 24px; }
   .ancho { padding: 0 20px; }
   .cabecera { padding: 22px 0 16px; }
   td, th { padding-left: 10px; padding-right: 10px; }

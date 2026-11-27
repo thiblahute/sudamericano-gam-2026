@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Refresh data.json from the official CONSUGISOFT results (men only).
+"""Refresh data.json from the official CONSUGISOFT results.
 
 The official site (https://consugi.consugisoft.com/Artistica/152) is a React
 app that reads static JSON files, one per subdivision, category, concurso,
@@ -30,9 +30,15 @@ COMP = 152
 SITE = "https://consugi.consugisoft.com"
 FILES = f"{SITE}/media/resultados/consugi"
 CONCURSOS = ["I", "II", "III", "IV"]
-APARATOS = ["SUELO", "ARZONES", "ANILLAS", "SALTO", "PARALELAS", "BARRA"]
-CATEGORIAS = ["PREINFANTIL GAM", "INFANTIL GAM", "JUVENIL GAM", "MAYOR GAM",
-              "PREINFANTIL", "INFANTIL", "JUVENIL"]
+# Gender code -> (path segment, apparatus in Olympic order)
+GENEROS = {
+    "M": ("MASCULINO", ["SUELO", "ARZONES", "ANILLAS", "SALTO", "PARALELAS", "BARRA"]),
+    "F": ("FEMENINO", ["SALTO", "ASIMETRICAS", "VIGA", "SUELO"]),
+}
+CATEGORIAS = ["PREINFANTIL", "INFANTIL", "JUVENIL", "MAYOR",
+              "PREINFANTIL GAM", "INFANTIL GAM", "JUVENIL GAM", "MAYOR GAM",
+              "PREINFANTIL GAF", "INFANTIL GAF", "JUVENIL GAF", "MAYOR GAF"]
+NIVEL = ["PREINFANTIL", "INFANTIL", "JUVENIL", "MAYOR"]
 SUBDIVISIONES = [1, 2, 3, 4, 5, 6]
 DISCOVERY_EVERY = 600  # seconds between scans for new categories/subdivisions
 HEARTBEAT = 600        # rewrite data.json at least this often
@@ -53,14 +59,19 @@ def now_iso():
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def url_for(sub, cat, conc, ap):
+def url_for(sub, cat, gen, conc, ap):
     return (f"{FILES}/Artistica/{COMP}/resultados/{sub}/{quote(cat)}"
-            f"/resultados/{conc}/{ap}/MASCULINO.json")
+            f"/resultados/{conc}/{ap}/{GENEROS[gen][0]}.json")
 
 
-def official_url(sub, cat, conc, ap):
+def official_url(sub, cat, gen, conc, ap):
     return (f"{SITE}/Artistica/{COMP}?subdivision={sub}&categoria={quote(cat)}"
-            f"&ver=resultados&concurso={conc}&modalidad={ap}&genero=MASCULINO")
+            f"&ver=resultados&concurso={conc}&modalidad={ap}&genero={GENEROS[gen][0]}")
+
+
+def group_urls(sub, cat, gen):
+    return [(conc, ap, url_for(sub, cat, gen, conc, ap))
+            for conc in CONCURSOS for ap in GENEROS[gen][1]]
 
 
 def fetch(url, cached=None):
@@ -133,10 +144,10 @@ def apparatus_rows(rows, paises):
     return out
 
 
-def general_rows(rows, paises):
+def general_rows(rows, paises, aps):
     out = []
     for r in rows:
-        ap = {a: c for a in APARATOS if (c := cell(r.get(a)))}
+        ap = {a: c for a in aps if (c := cell(r.get(a)))}
         out.append({
             "p": rank(r.get("puestoAll")), "n": (r.get("participante") or "").strip(),
             "b": r.get("numero_gimnasta"), "pais": pais(r, paises),
@@ -145,7 +156,7 @@ def general_rows(rows, paises):
     return out
 
 
-def team_rows(rows, paises):
+def team_rows(rows, paises, aps):
     teams = {}
     for r in rows:
         code = pais(r, paises)
@@ -153,12 +164,12 @@ def team_rows(rows, paises):
             "p": rank(r.get("puestoTeam")), "pais": code,
             "total": num(r.get("total_equipo")),
             "ap": {a: num(v) for a, v in (r.get("notas_aparatos_equipo") or {}).items()
-                   if a in APARATOS and num(v)},
+                   if a in aps and num(v)},
             "g": {},
         })
         name = (r.get("participante") or "").strip()
         g = t["g"].setdefault(name, {"n": name, "b": r.get("numero_gimnasta"), "ap": {}})
-        if r.get("aparato") in APARATOS:
+        if r.get("aparato") in aps:
             g["ap"][r["aparato"]] = {"nota": num(r.get("nota_final")),
                                      "cuenta": not r.get("tachar")}
     out = []
@@ -169,50 +180,21 @@ def team_rows(rows, paises):
     return out
 
 
-def section(q, conc, paises):
+def section(q, conc, paises, aps):
     mod = q.get("modalidad") or ""
     rows = q.get("list") or []
     base = {"concurso": conc, "modalidad": mod,
             "fase": (q.get("phase") or "").split("*")[0]}
     if mod.startswith("ALL AROUND"):
         return {**base, "evento": "general", "tipo": "general",
-                "filas": general_rows(rows, paises)}
+                "filas": general_rows(rows, paises, aps)}
     if mod.startswith("TEAM"):
         return {**base, "evento": "equipos", "tipo": "equipos",
-                "filas": team_rows(rows, paises)}
+                "filas": team_rows(rows, paises, aps)}
     ev = "SALTO" if "SALTO" in mod else mod
-    if ev not in APARATOS:
+    if ev not in aps:
         return None
     return {**base, "evento": ev, "tipo": "aparato", "filas": apparatus_rows(rows, paises)}
-
-
-def discover(state):
-    cats = list(dict.fromkeys(CATEGORIAS + state.get("cats_vistas", [])))
-    subs = sorted(set(SUBDIVISIONES) | set(state.get("subs_vistas", [])))
-    probes = [(s, c) for s in subs for c in cats]
-    with ThreadPoolExecutor(16) as ex:
-        got = list(ex.map(lambda p: fetch(url_for(p[0], p[1], "I", "SUELO")), probes))
-    if not any(ok for _, ok in got):
-        return False
-    cats_vistas, subs_vistas = set(state.get("cats_vistas", [])), set(state.get("subs_vistas", []))
-    for entry, _ in got:
-        if entry:
-            try:
-                f = json.loads(entry["body"]).get("filtros") or {}
-            except ValueError:
-                continue
-            cats_vistas |= set(f.get("categorias") or [])
-            subs_vistas |= {s for s in f.get("subdivisiones") or [] if isinstance(s, int)}
-    state["cats_vistas"], state["subs_vistas"] = sorted(cats_vistas), sorted(subs_vistas)
-    state["pares"] = [[s, c] for (s, c), (entry, _) in zip(probes, got) if entry]
-    state["descubierto"] = time.time()
-    comp, _ = fetch(f"{FILES}/global/{COMP}/getCompetence.json")
-    if comp:
-        try:
-            state["competencia"] = json.loads(comp["body"])["competence"]
-        except (ValueError, KeyError):
-            pass
-    return True
 
 
 def competition_rank(rows, value):
@@ -223,15 +205,16 @@ def competition_rank(rows, value):
         r["p"] = None if not v else (rows[i - 1]["p"] if i and value(rows[i - 1]) == v else i + 1)
 
 
-def refresh_rankings(eventos, when):
+def refresh_rankings(eventos, when, aps):
     """The official all-around and team files are separate copies that the
     server regenerates only now and then, so they can lag minutes behind the
     apparatus results. For every apparatus whose results file is newer than
     the copy, take the scores from it and recompute totals and places with
-    the official rules (all-around = sum of apparatus scores; team = best 4
-    per apparatus). Verified against the official copies on 2026-11-27."""
+    the official rules (all-around = sum of apparatus scores; team = best K
+    per apparatus, K read from the official copy). Recomputing everything
+    reproduced the official rankings exactly for both genders on 2026-11-27."""
     ci = {}
-    for ap in APARATOS:
+    for ap in aps:
         secs = [s for s in eventos[ap] if s["concurso"] == "I" and s["modalidad"] in (ap, "PRIMER SALTO")]
         if secs:
             ci[ap] = (when[id(secs[0])], {r["b"]: r for r in secs[0]["filas"] if r["nota"] is not None})
@@ -257,76 +240,132 @@ def refresh_rankings(eventos, when):
         if not newer:
             continue
         cuentan = [sum(1 for g in t["g"] if g["ap"].get(ap, {}).get("cuenta"))
-                   for t in sec["filas"] for ap in APARATOS]
+                   for t in sec["filas"] for ap in aps]
         k = max(cuentan + [0]) or 4
         for t in sec["filas"]:
             for ap in newer:
+                # on equal scores keep the official choice of which one counts
+                prev = {g["b"]: g["ap"].get(ap, {}).get("cuenta", False) for g in t["g"]}
                 for g in t["g"]:
                     r = ci[ap][1].get(g["b"])
                     if r:
                         g["ap"][ap] = {"nota": r["nota"], "cuenta": True}
-                notas = sorted(((g["ap"][ap]["nota"], g["b"]) for g in t["g"] if ap in g["ap"]), reverse=True)
-                top = {b for _, b in notas[:k]}
+                notas = sorted(((g["ap"][ap]["nota"], prev[g["b"]], g["b"]) for g in t["g"] if ap in g["ap"]), reverse=True)
+                top = {b for _, _, b in notas[:k]}
                 for g in t["g"]:
                     if ap in g["ap"]:
                         g["ap"][ap]["cuenta"] = g["b"] in top
                 if notas:
-                    t["ap"][ap] = round(sum(v for v, _ in notas[:k]), 3)
+                    t["ap"][ap] = round(sum(v for v, _, _ in notas[:k]), 3)
             t["total"] = round(sum(t["ap"].values()), 3)
         competition_rank(sec["filas"], lambda t: t["total"])
         sec["adelantado"] = newer
 
 
-def has_data(state, sub, cat):
-    for conc in CONCURSOS:
-        for ap in APARATOS:
-            entry = state["files"].get(url_for(sub, cat, conc, ap))
-            if entry and '"list": [{' in entry["body"].replace('"list":[{', '"list": [{'):
-                return True
+def e_tipo(eventos, aps):
+    """'deduccion' when Nota = D - E (the boys' program here), 'nota' when
+    Nota = D + E (FIG style, the girls' program)."""
+    menos = mas = 0
+    for ap in aps:
+        for sec in eventos[ap]:
+            for r in sec["filas"]:
+                if None in (r["d"], r["e"], r["nota"]):
+                    continue
+                pen = r["pen"] or 0
+                if abs(r["d"] - r["e"] - pen - r["nota"]) < 0.0015:
+                    menos += 1
+                elif abs(r["d"] + r["e"] - pen - r["nota"]) < 0.0015:
+                    mas += 1
+    return "deduccion" if menos > mas else "nota"
+
+
+def discover(state):
+    cats = list(dict.fromkeys(CATEGORIAS + state.get("cats_vistas", [])))
+    subs = sorted(set(SUBDIVISIONES) | set(state.get("subs_vistas", [])))
+    probes = [(s, c, g) for s in subs for c in cats for g in GENEROS]
+    with ThreadPoolExecutor(16) as ex:
+        got = list(ex.map(lambda p: fetch(url_for(p[0], p[1], p[2], "I", "SUELO")), probes))
+    if not any(ok for _, ok in got):
+        return False
+    cats_vistas, subs_vistas = set(state.get("cats_vistas", [])), set(state.get("subs_vistas", []))
+    for entry, _ in got:
+        if entry:
+            try:
+                f = json.loads(entry["body"]).get("filtros") or {}
+            except ValueError:
+                continue
+            cats_vistas |= set(f.get("categorias") or [])
+            subs_vistas |= {s for s in f.get("subdivisiones") or [] if isinstance(s, int)}
+    state["cats_vistas"], state["subs_vistas"] = sorted(cats_vistas), sorted(subs_vistas)
+    state["grupos"] = [[s, c, g] for (s, c, g), (entry, _) in zip(probes, got) if entry]
+    state["descubierto"] = time.time()
+    comp, _ = fetch(f"{FILES}/global/{COMP}/getCompetence.json")
+    if comp:
+        try:
+            state["competencia"] = json.loads(comp["body"])["competence"]
+        except (ValueError, KeyError):
+            pass
+    return True
+
+
+def has_data(state, sub, cat, gen):
+    # Real groups have apparatus results (concurso I); the server also keeps
+    # stale all-around/team copies under other paths, which are ignored.
+    for conc, _, u in group_urls(sub, cat, gen):
+        if conc != "I":
+            continue
+        entry = state["files"].get(u)
+        if entry and '"list": [{' in entry["body"].replace('"list":[{', '"list": [{'):
+            return True
     return False
+
+
+def nivel(cat):
+    base = cat.replace("GAM", "").replace("GAF", "").strip()
+    return NIVEL.index(base) if base in NIVEL else len(NIVEL)
 
 
 def build(state):
     paises = {}
-    best = {}  # (sub, cat, conc, modalidad) -> (last-modified, query, file apparatus)
-    for sub, cat in state["pares"]:
-        for conc in CONCURSOS:
-            for ap in APARATOS:
-                entry = state["files"].get(url_for(sub, cat, conc, ap))
-                if not entry:
-                    continue
-                try:
-                    doc = json.loads(entry["body"])
-                except ValueError:
-                    continue
-                try:
-                    lm = email.utils.parsedate_to_datetime(entry.get("lm")).timestamp()
-                except (TypeError, ValueError):
-                    lm = 0
-                # The same ranking (all-around, team) is published in every
-                # apparatus file, regenerated at different times: keep the newest.
-                for q in doc.get("query") or []:
-                    if q.get("list"):
-                        key = (sub, cat, conc, q.get("modalidad"))
-                        if key not in best or lm > best[key][0]:
-                            best[key] = (lm, q, ap)
     categorias = []
-    for sub, cat in state["pares"]:
-        eventos = {e: [] for e in ["general", "equipos"] + APARATOS}
-        when = {}
-        for (s, c, conc, _), (lm, q, ap) in sorted(best.items(), key=lambda kv: kv[0][2:]):
-            if (s, c) != (sub, cat):
+    for sub, cat, gen in state["grupos"]:
+        aps = GENEROS[gen][1]
+        best = {}  # (concurso, modalidad) -> (last-modified, query, file apparatus)
+        for conc, ap, u in group_urls(sub, cat, gen):
+            entry = state["files"].get(u)
+            if not entry:
                 continue
-            sec = section(q, conc, paises)
+            try:
+                doc = json.loads(entry["body"])
+            except ValueError:
+                continue
+            try:
+                lm = email.utils.parsedate_to_datetime(entry.get("lm")).timestamp()
+            except (TypeError, ValueError):
+                lm = 0
+            # The same ranking (all-around, team) is published in every
+            # apparatus file, regenerated at different times: keep the newest.
+            for q in doc.get("query") or []:
+                if q.get("list"):
+                    key = (conc, q.get("modalidad"))
+                    if key not in best or lm > best[key][0]:
+                        best[key] = (lm, q, ap)
+        eventos = {e: [] for e in ["general", "equipos"] + aps}
+        when = {}
+        for (conc, _), (lm, q, ap) in sorted(best.items()):
+            sec = section(q, conc, paises, aps)
             if sec and sec["filas"]:
-                sec["oficial"] = official_url(sub, cat, conc, ap)
+                sec["oficial"] = official_url(sub, cat, gen, conc, ap)
                 when[id(sec)] = lm
                 eventos[sec.pop("evento")].append(sec)
-        refresh_rankings(eventos, when)
-        if any(eventos.values()):
-            for secs in eventos.values():
-                secs.sort(key=lambda x: -CONCURSOS.index(x["concurso"]))
-            categorias.append({"id": cat, "subdivision": sub, "eventos": eventos})
+        if not any(eventos[ap] for ap in aps):
+            continue  # a stale all-around/team copy without apparatus results
+        refresh_rankings(eventos, when, aps)
+        for secs in eventos.values():
+            secs.sort(key=lambda x: -CONCURSOS.index(x["concurso"]))
+        categorias.append({"id": cat, "subdivision": sub, "genero": gen, "aparatos": aps,
+                           "e": e_tipo(eventos, aps), "eventos": eventos})
+    categorias.sort(key=lambda c: (c["genero"] != "M", nivel(c["id"]), c["subdivision"]))
     comp = state.get("competencia") or {}
     return {
         "competencia": {
@@ -360,15 +399,14 @@ def write_json(path, obj, **kw):
 def main():
     state = load_json(STATE) or {}
     state.setdefault("files", {})
-    fresh_scan = not state.get("pares") or time.time() - state.get("descubierto", 0) > DISCOVERY_EVERY
+    fresh_scan = not state.get("grupos") or time.time() - state.get("descubierto", 0) > DISCOVERY_EVERY
     if fresh_scan:
         if not discover(state):
             log("official site unreachable")
             return 1
-    # Between scans, only poll the categories that actually have men's results.
-    pares = state["pares"] if fresh_scan else [p for p in state["pares"] if has_data(state, *p)]
-    urls = [url_for(s, c, conc, ap) for s, c in (pares or state["pares"])
-            for conc in CONCURSOS for ap in APARATOS]
+    # Between scans, only poll the groups that actually have results.
+    grupos = state["grupos"] if fresh_scan else [g for g in state["grupos"] if has_data(state, *g)]
+    urls = [u for g in (grupos or state["grupos"]) for _, _, u in group_urls(*g)]
     with ThreadPoolExecutor(16) as ex:
         got = list(ex.map(lambda u: fetch(u, state["files"].get(u)), urls))
     if not any(ok for _, ok in got):

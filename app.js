@@ -1,4 +1,4 @@
-/* Resultados GAM, Sudamericano Infanto Juvenil 2026.
+/* Resultados, Sudamericano Infanto Juvenil 2026 (gimnasia artística).
    Renders data.json (rebuilt from the official site by scripts/update.py)
    and re-reads it every POLL_MS without reloading the page. */
 (() => {
@@ -7,29 +7,30 @@
   const POLL_MS = 10000;
   const STALE_MS = 12 * 60 * 1000; // updater heartbeat is every 10 min
 
-  const APARATOS = ["SUELO", "ARZONES", "ANILLAS", "SALTO", "PARALELAS", "BARRA"];
-  const EVENTOS = ["general", "equipos", ...APARATOS];
   const NOMBRE = {
     general: "General", equipos: "Equipos", SUELO: "Suelo", ARZONES: "Arzones",
     ANILLAS: "Anillas", SALTO: "Salto", PARALELAS: "Paralelas", BARRA: "Barra",
+    ASIMETRICAS: "Asimétricas", VIGA: "Viga",
   };
+  const GENERO = { M: "Masculino", F: "Femenino" };
   const ISO2 = {
     ARG: "AR", BOL: "BO", BRA: "BR", CHI: "CL", COL: "CO", ECU: "EC", PAR: "PY",
     PER: "PE", URU: "UY", VEN: "VE", PAN: "PA", CRC: "CR", GUA: "GT", MEX: "MX",
     DOM: "DO", PUR: "PR", CUB: "CU", GUY: "GY", SUR: "SR", ESA: "SV", HON: "HN",
   };
+  const RECUERDO = "sudamericano-2026-seleccion";
 
   const $ = (s) => document.querySelector(s);
   const el = {
     chips: $("#chips"), nav: $("#eventos"), contenido: $("#contenido"),
-    buscar: $("#buscar"), categoria: $("#categoria"), estado: $("#estado"),
-    estadoTxt: $("#estado-txt"), lugar: $("#lugar"), titulo: $("#titulo"),
-    sub: $("#sub"), oficial: $("#oficial"),
+    buscar: $("#buscar"), generos: $("#generos"), niveles: $("#niveles"),
+    estado: $("#estado"), estadoTxt: $("#estado-txt"), lugar: $("#lugar"),
+    titulo: $("#titulo"), sub: $("#sub"), oficial: $("#oficial"), leyendaE: $("#leyenda-e"),
   };
 
   const st = {
     data: null,
-    cat: 0,
+    quien: "",            // selected category, e.g. "m-preinfantil" or "f-preinfantil"
     ev: "general",
     q: "",
     orden: {},            // section key -> { col, dir }
@@ -55,37 +56,42 @@
   }
   const paisNombre = (code) => (st.data && st.data.paises[code]) || code;
 
+  /* ---------- categories: gender + level ---------- */
+
   const categorias = () => (st.data ? st.data.categorias : []);
-  const categoria = () => categorias()[st.cat];
+  const nivelDe = (c) => norm(c.id).replace(/\bga[mf]\b/g, "").trim();
+  const repetida = (c) => categorias().filter((x) => x.genero === c.genero && nivelDe(x) === nivelDe(c)).length > 1;
+  const slug = (c) => `${c.genero.toLowerCase()}-${nivelDe(c).replace(/[^a-z0-9]+/g, "-")}` +
+    (repetida(c) ? "-" + c.subdivision : "");
+  const etiqueta = (c) => {
+    const n = nivelDe(c);
+    return n.charAt(0).toUpperCase() + n.slice(1) + (repetida(c) ? ` (subdivisión ${c.subdivision})` : "");
+  };
+  const categoria = () => categorias().find((c) => slug(c) === st.quien) || categorias()[0];
+  const eventosDe = (c) => ["general", "equipos", ...(c ? c.aparatos : [])];
 
-  function etiquetaCategoria(c) {
-    const base = c.id.replace(/\bGAM\b/i, "").trim().toLowerCase();
-    const dup = categorias().filter((x) => x.id === c.id).length > 1;
-    return "GAM " + base.charAt(0).toUpperCase() + base.slice(1) + (dup ? ` (subdivisión ${c.subdivision})` : "");
+  function hashDe(c, ev) {
+    return "#" + (c ? slug(c) + "/" : "") + ev.toLowerCase();
   }
-  const slug = (c) => norm(c.id).replace(/[^a-z0-9]+/g, "-") +
-    (categorias().filter((x) => x.id === c.id).length > 1 ? "-" + c.subdivision : "");
 
-  /* ---------- URL hash: #suelo, or #infantil-gam/suelo with several categories ---------- */
-
+  /* URL hash: #f-preinfantil/viga (older links like #suelo still work). */
   function leerHash() {
-    const h = decodeURIComponent(location.hash.slice(1)).toLowerCase();
-    const partes = h.split("/");
-    const ev = EVENTOS.find((e) => e.toLowerCase() === partes[partes.length - 1]);
-    if (ev) st.ev = ev;
-    if (partes.length > 1) {
-      const i = categorias().findIndex((c) => slug(c) === partes[0]);
-      if (i >= 0) st.cat = i;
+    const partes = decodeURIComponent(location.hash.slice(1)).toLowerCase().split("/");
+    if (partes.length > 1 && categorias().some((c) => slug(c) === partes[0])) st.quien = partes[0];
+    if (!categorias().some((c) => slug(c) === st.quien)) {
+      const guardado = localStorage.getItem(RECUERDO);
+      const c = categorias().find((x) => slug(x) === guardado) || categorias()[0];
+      st.quien = c ? slug(c) : "";
     }
-  }
-
-  function hashDe(ev) {
-    return "#" + (categorias().length > 1 ? slug(categoria()) + "/" : "") + ev.toLowerCase();
+    const ev = eventosDe(categoria()).find((e) => e.toLowerCase() === partes[partes.length - 1]);
+    st.ev = ev || (eventosDe(categoria()).includes(st.ev) ? st.ev : "general");
+    if (st.quien) localStorage.setItem(RECUERDO, st.quien);
   }
 
   /* ---------- columns and sorting ---------- */
 
-  function columnas(sec) {
+  function columnas(sec, c) {
+    const deduce = c.e === "deduccion";
     const p = { id: "p", label: "#", cls: "c-p", val: (r) => r.p, asc: true, title: "Puesto" };
     const n = { id: "n", label: sec.tipo === "equipos" ? "País" : "Gimnasta", cls: "c-n",
       val: (r) => (sec.tipo === "equipos" ? paisNombre(r.pais) : r.n), asc: true };
@@ -93,15 +99,16 @@
       const cols = [p, n,
         { id: "nota", label: "Nota", cls: "c-nota", val: (r) => r.nota },
         { id: "d", label: "D", cls: "c-x", val: (r) => r.d, title: "Dificultad" },
-        { id: "e", label: "E", cls: "c-x", val: (r) => r.e, asc: true, title: "Deducciones de ejecución" }];
+        { id: "e", label: "E", cls: "c-x", val: (r) => r.e, asc: deduce,
+          title: deduce ? "Deducciones de ejecución" : "Nota de ejecución" }];
       if (sec.filas.some((r) => r.pen)) cols.push({ id: "pen", label: "Pen.", cls: "c-x", val: (r) => r.pen, asc: true, title: "Penalización" });
       if (sec.filas.some((r) => r.bon)) cols.push({ id: "bon", label: "Bon.", cls: "c-x", val: (r) => r.bon, title: "Bonificación" });
       return cols;
     }
-    const aps = APARATOS.filter((a) => sec.filas.some((r) => r.ap[a] != null));
+    const aps = c.aparatos.filter((a) => sec.filas.some((r) => r.ap[a] != null));
     const nota = (r, a) => (sec.tipo === "general" ? (r.ap[a] ? r.ap[a].nota : null) : r.ap[a] ?? null);
     return [p, n, { id: "total", label: "Total", cls: "c-total", val: (r) => r.total },
-      ...aps.map((a) => ({ id: a, label: NOMBRE[a], cls: "c-ap", ap: a, val: (r) => nota(r, a) }))];
+      ...aps.map((a) => ({ id: a, label: NOMBRE[a] || a, cls: "c-ap", ap: a, val: (r) => nota(r, a) }))];
   }
 
   function ordenar(filas, cols, o) {
@@ -133,7 +140,7 @@
     return `<b>${esc(r.n)}</b><span>${bandera(r.pais)} ${esc(r.pais)}${r.b != null ? " · " + r.b : ""}</span>`;
   }
 
-  function filaHTML(r, sec, cols, empates, key, nuevas) {
+  function filaHTML(r, sec, cols, empates, key, nuevas, aps) {
     let celdas;
     let firma;
     if (sec.tipo === "aparato") {
@@ -145,7 +152,7 @@
         return `<td class="c-x">${f3(c.val(r))}</td>`;
       });
     } else if (sec.tipo === "general") {
-      firma = [r.p, r.total, ...APARATOS.map((a) => (r.ap[a] ? r.ap[a].nota : ""))].join("|");
+      firma = [r.p, r.total, ...aps.map((a) => (r.ap[a] ? r.ap[a].nota : ""))].join("|");
       celdas = cols.map((c) => {
         if (c.id === "p") return `<td class="c-p">${puesto(r, empates)}</td>`;
         if (c.id === "n") return `<td class="c-n">${quien(r)}</td>`;
@@ -157,7 +164,7 @@
         return `<td class="c-ap"><b>${f3(x.nota)}${x.p ? `<sup>${x.p}º</sup>` : ""}</b><span>${det}</span></td>`;
       });
     } else {
-      firma = [r.p, r.total, ...APARATOS.map((a) => r.ap[a] ?? "")].join("|");
+      firma = [r.p, r.total, ...aps.map((a) => r.ap[a] ?? "")].join("|");
       const abierto = st.abiertos.has(r.pais) || (st.q && r.g.some((g) => norm(g.n).includes(st.q)));
       celdas = cols.map((c) => {
         if (c.id === "p") return `<td class="c-p">${puesto(r, empates)}</td>`;
@@ -193,16 +200,16 @@
   }
 
   function vistaActual() {
-    return [st.cat, st.ev, st.q].join("|");
+    return [st.quien, st.ev, st.q].join("|");
   }
 
   function textoConcurso(sec) {
     return `Concurso ${sec.concurso}` + (sec.concurso === "III" ? ", final por aparato" : "");
   }
 
-  function seccionHTML(sec, i, n, total, nuevas) {
-    const key = `${st.cat}|${st.ev}|${i}`;
-    const cols = columnas(sec);
+  function seccionHTML(c, sec, i, n, total, nuevas) {
+    const key = `${st.quien}|${st.ev}|${i}`;
+    const cols = columnas(sec, c);
     const o = st.orden[key] || { col: "p", dir: 1 };
     const empates = new Map();
     sec.filas.forEach((r) => r.p != null && empates.set(r.p, (empates.get(r.p) || 0) + 1));
@@ -215,17 +222,17 @@
     if (sec.tipo === "aparato" && total && sec.filas.length < total) cuenta = `${sec.filas.length} de ${total} gimnastas`;
     let meta = `${textoConcurso(sec)}. ${cuenta}. <a href="${esc(sec.oficial)}" rel="noopener">Ver en el sitio oficial</a>`;
     if (sec.adelantado && sec.adelantado.length) {
-      meta += `<br><span class="adelantado">Incluye las últimas notas de ${sec.adelantado.map((a) => NOMBRE[a]).join(", ")}` +
+      meta += `<br><span class="adelantado">Incluye las últimas notas de ${sec.adelantado.map((a) => NOMBRE[a] || a).join(", ")}` +
         ", que el sitio oficial todavía no sumó a esta clasificación. Totales y puestos recalculados con la regla oficial.</span>";
     }
 
-    const head = cols.map((c) => {
-      const sort = o.col === c.id ? (o.dir > 0 ? "ascending" : "descending") : null;
-      return `<th class="${c.cls}" data-sec="${key}" data-col="${c.id}" tabindex="0"` +
-        `${c.title ? ` title="${c.title}"` : ""}${sort ? ` aria-sort="${sort}"` : ""}>${esc(c.label)}</th>`;
+    const head = cols.map((col) => {
+      const sort = o.col === col.id ? (o.dir > 0 ? "ascending" : "descending") : null;
+      return `<th class="${col.cls}" data-sec="${key}" data-col="${col.id}" tabindex="0"` +
+        `${col.title ? ` title="${col.title}"` : ""}${sort ? ` aria-sort="${sort}"` : ""}>${esc(col.label)}</th>`;
     }).join("");
     const body = filas.map((r) => filaHTML(r, sec, cols, empates,
-      `${key}|${sec.tipo === "equipos" ? r.pais : r.n}`, nuevas)).join("");
+      `${key}|${sec.tipo === "equipos" ? r.pais : r.n}`, nuevas, c.aparatos)).join("");
     const vacio = filas.length ? "" : `<p class="aviso">Nadie coincide con «${esc(el.buscar.value)}».</p>`;
     const ancha = sec.tipo !== "aparato";
     const tabla = `<table class="${ancha ? "ancha" : ""}"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
@@ -237,7 +244,7 @@
     const c = categoria();
     if (!c) {
       el.contenido.innerHTML = st.data
-        ? '<p class="aviso">Todavía no hay notas masculinas publicadas.</p>'
+        ? '<p class="aviso">Todavía no hay notas publicadas.</p>'
         : `<p class="aviso">${st.error ? "No se pudieron cargar las notas. Reintentando…" : "Cargando notas…"}</p>`;
       return;
     }
@@ -246,20 +253,41 @@
     const total = general ? general.filas.length : 0;
     const nuevas = new Map();
     el.contenido.innerHTML = secs.length
-      ? secs.map((s, i) => seccionHTML(s, i, secs.length, total, nuevas)).join("")
-      : `<p class="aviso">Todavía no hay notas de ${esc(NOMBRE[st.ev])}. Aparecerán aquí solas en cuanto se publiquen.</p>`;
+      ? secs.map((s, i) => seccionHTML(c, s, i, secs.length, total, nuevas)).join("")
+      : `<p class="aviso">Todavía no hay notas de ${esc(NOMBRE[st.ev] || st.ev)}. Aparecerán aquí solas en cuanto se publiquen.</p>`;
     st.firmas = nuevas;
     st.vista = vistaActual();
+    el.leyendaE.textContent = c.e === "deduccion" ? "deducciones de ejecución (Nota = D − E)" : "nota de ejecución (Nota = D + E)";
+  }
+
+  function pintarSelector() {
+    const cats = categorias();
+    const c = categoria();
+    if (!c) {
+      el.generos.hidden = el.niveles.hidden = true;
+      return;
+    }
+    const destino = (x) => hashDe(x, eventosDe(x).includes(st.ev) ? st.ev : "general");
+    const generos = ["M", "F"].filter((g) => cats.some((x) => x.genero === g));
+    el.generos.innerHTML = generos.map((g) => {
+      const x = cats.find((y) => y.genero === g && nivelDe(y) === nivelDe(c)) || cats.find((y) => y.genero === g);
+      return `<a href="${destino(x)}"${g === c.genero ? ' aria-current="page"' : ""}>${GENERO[g]}</a>`;
+    }).join("");
+    el.generos.hidden = generos.length < 2;
+    const mismas = cats.filter((x) => x.genero === c.genero);
+    el.niveles.innerHTML = mismas.map((x) =>
+      `<a href="${destino(x)}"${x === c ? ' aria-current="page"' : ""}>${esc(etiqueta(x))}</a>`).join("");
+    el.niveles.hidden = mismas.length < 2;
   }
 
   function pintarChips() {
     const c = categoria();
-    el.chips.innerHTML = EVENTOS.map((ev) => {
+    el.chips.innerHTML = eventosDe(c).map((ev) => {
       const secs = c ? c.eventos[ev] || [] : [];
       const n = secs.length ? secs[0].filas.length : 0;
       const cls = ["chip", n ? "" : "vacio", st.nuevos.has(ev) ? "nuevo" : ""].filter(Boolean).join(" ");
-      return `<a class="${cls}" href="${hashDe(ev)}"${ev === st.ev ? ' aria-current="page"' : ""}>` +
-        `${NOMBRE[ev]}${n ? `<small>${n}</small>` : ""}</a>`;
+      return `<a class="${cls}" href="${hashDe(c, ev)}"${ev === st.ev ? ' aria-current="page"' : ""}>` +
+        `${NOMBRE[ev] || ev}${n ? `<small>${n}</small>` : ""}</a>`;
     }).join("");
   }
 
@@ -272,12 +300,10 @@
     const f1 = new Date(comp.inicio + "T12:00:00"), f2 = new Date(comp.fin + "T12:00:00");
     const mes = f2.toLocaleDateString("es", { month: "long" });
     const c = categoria();
-    el.sub.textContent = (c ? etiquetaCategoria(c) : "GAM") + `, ${f1.getDate()} al ${f2.getDate()} de ${mes}`;
+    el.sub.textContent = (c ? `${GENERO[c.genero]} ${etiqueta(c).toLowerCase()}, ` : "") +
+      `${f1.getDate()} al ${f2.getDate()} de ${mes}`;
     el.oficial.href = comp.oficial;
-    const cats = categorias();
-    el.categoria.hidden = cats.length < 2;
-    el.categoria.innerHTML = cats.map((x, i) =>
-      `<option value="${i}"${i === st.cat ? " selected" : ""}>${esc(etiquetaCategoria(x))}</option>`).join("");
+    pintarSelector();
   }
 
   function pintarEstado() {
@@ -316,9 +342,10 @@
 
   function marcarNuevos(viejo, nuevo) {
     if (!viejo) return;
-    const a = viejo.categorias[st.cat], b = nuevo.categorias[st.cat];
+    const a = viejo.categorias.find((c) => slug(c) === st.quien);
+    const b = nuevo.categorias.find((c) => slug(c) === st.quien);
     if (!a || !b) return;
-    for (const ev of EVENTOS) {
+    for (const ev of eventosDe(b)) {
       if (ev !== st.ev && JSON.stringify(a.eventos[ev]) !== JSON.stringify(b.eventos[ev])) st.nuevos.add(ev);
     }
   }
@@ -328,13 +355,18 @@
       const r = await fetch(`data.json?t=${Date.now()}`, { cache: "no-store" });
       if (!r.ok) throw new Error("HTTP " + r.status);
       const d = await r.json();
+      // data.json written before girls were added has no gender fields
+      for (const c of d.categorias) {
+        c.genero = c.genero || "M";
+        c.aparatos = c.aparatos || ["SUELO", "ARZONES", "ANILLAS", "SALTO", "PARALELAS", "BARRA"];
+        c.e = c.e || "deduccion";
+      }
       st.error = false;
       if (!st.data || d.version !== st.data.version) {
         const primera = !st.data;
         marcarNuevos(st.data, d);
         st.data = d;
-        if (st.cat >= d.categorias.length) st.cat = 0;
-        if (primera) leerHash();
+        if (primera || !categorias().some((c) => slug(c) === st.quien)) leerHash();
         pintarTodo();
         if (primera) verChipActual();
         return;
@@ -357,7 +389,9 @@
   /* ---------- events ---------- */
 
   window.addEventListener("hashchange", () => {
+    const antes = st.quien;
     leerHash();
+    if (st.quien !== antes) st.nuevos.clear();
     st.nuevos.delete(st.ev);
     pintarTodo();
     verChipActual();
@@ -368,20 +402,14 @@
     pintarContenido();
   });
 
-  el.categoria.addEventListener("change", () => {
-    st.cat = Number(el.categoria.value);
-    st.nuevos.clear();
-    history.replaceState(null, "", hashDe(st.ev));
-    pintarTodo();
-  });
-
   function alOrdenar(th) {
     const key = th.dataset.sec, col = th.dataset.col;
     const o = st.orden[key] || { col: "p", dir: 1 };
     if (o.col === col) o.dir = -o.dir;
     else {
-      const sec = categoria().eventos[st.ev][Number(key.split("|")[2])];
-      const def = columnas(sec).find((c) => c.id === col);
+      const c = categoria();
+      const sec = c.eventos[st.ev][Number(key.split("|")[2])];
+      const def = columnas(sec, c).find((x) => x.id === col);
       o.col = col;
       o.dir = def && def.asc ? 1 : -1;
     }
@@ -413,7 +441,6 @@
     document.documentElement.style.setProperty("--alto-nav", el.nav.offsetHeight + "px"));
   setInterval(pintarEstado, 30000);
 
-  leerHash();
   pintarChips();
   cargar().finally(programar);
 })();
