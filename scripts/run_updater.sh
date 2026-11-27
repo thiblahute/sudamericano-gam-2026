@@ -22,6 +22,12 @@ trap 'rm -f "$PIDFILE"' EXIT
 # On AC power, keep the Mac awake for as long as this runs.
 caffeinate -s -w $$ &
 
+SITE="https://thiblahute.github.io/sudamericano-gam-2026"
+REPO="thiblahute/sudamericano-gam-2026"
+version() { python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])' 2>/dev/null; }
+last_push=0
+last_redeploy=0
+
 stop=$(date -j -u -f "%Y-%m-%dT%H:%M:%SZ" "$STOP_AT" +%s)
 log "updater started (pid $$), every ${INTERVAL}s until $STOP_AT"
 
@@ -35,12 +41,25 @@ while [ "$(date +%s)" -lt "$stop" ]; do
     git add data.json
     git commit -qm "Notas $(date -u +%H:%M:%S)"
     if git push -q origin HEAD:main; then
+      last_push=$(date +%s)
       log "pushed $(git rev-parse --short HEAD)"
     else
       log "push rejected, retrying next cycle"
     fi
   elif [ $rc -ne 3 ]; then
     log "update.py failed (exit $rc)"
+  fi
+  # Self-heal: if the site still serves an older data.json well after our
+  # last push (a deploy failed), ask for a redeploy.
+  now=$(date +%s)
+  if [ $((now - last_push)) -gt 90 ] && [ $((now - last_redeploy)) -gt 120 ]; then
+    live=$(curl -s --max-time 10 "$SITE/data.json?t=$now" | version)
+    mine=$(version < data.json)
+    if [ -n "$live" ] && [ -n "$mine" ] && [ "$live" != "$mine" ]; then
+      gh workflow run pages.yml -R "$REPO" >/dev/null 2>&1 \
+        && log "site behind (live $live, ours $mine), redeploy requested"
+      last_redeploy=$now
+    fi
   fi
   sleep "$INTERVAL"
 done
