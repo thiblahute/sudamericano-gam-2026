@@ -155,6 +155,14 @@
   "subdivision": 2,
   "categoria": "PREINFANTIL GAM",
   "concurso": "III",
+  "modalidad": "PARALELAS",
+  "genero": "MASCULINO",
+  "file": "data/raw/sub2_PREINFANTIL_GAM_III_PARALELAS_MASCULINO.json"
+ },
+ {
+  "subdivision": 2,
+  "categoria": "PREINFANTIL GAM",
+  "concurso": "III",
   "modalidad": "SALTO",
   "genero": "MASCULINO",
   "file": "data/raw/sub2_PREINFANTIL_GAM_III_SALTO_MASCULINO.json"

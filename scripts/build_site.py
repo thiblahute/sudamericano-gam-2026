@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build data.js from data/raw/*.json.
+"""Build data.json from data/raw/*.json.
 
 Normalizes the CONSUGISOFT result files into one compact dataset the static
 site loads. Run after fetch_data.py (or re-run it to refresh live results).
@@ -243,11 +243,9 @@ def main():
     }
     out = HERE
     os.makedirs(out, exist_ok=True)
-    with open(os.path.join(out, "data.js"), "w") as f:
-        f.write("window.SITE_DATA = ")
+    with open(os.path.join(out, "data.json"), "w") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
-        f.write(";\n")
-    print(f"{len(uniq)} result sets, {len(medallero)} countries -> data.js")
+    print(f"{len(uniq)} result sets, {len(medallero)} countries -> data.json")
 
 
 if __name__ == "__main__":

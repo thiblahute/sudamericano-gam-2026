@@ -1,11 +1,11 @@
 name: update-results
 
 on:
+  # GitHub's minute cron is unreliable (often never fires), so each
+  # scheduled run here keeps a runner alive and updates in a loop
+  # every minute; the hourly schedule just re-launches it.
   schedule:
-    # GitHub's scheduler only reliably honors 5-minute intervals;
-    # the page itself re-fetches every 60s, so viewers still see
-    # new results within about a minute of them being published.
-    - cron: "*/5 * * * *"
+    - cron: "0 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -23,15 +23,22 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python3 scripts/fetch_data.py && python3 scripts/build_site.py
-      - name: Commit and push if results changed
+      - name: Update loop (every minute for ~50 minutes)
+        timeout-minutes: 55
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data.json data/
-          if git diff --cached --quiet; then
-            echo "No changes"
-          else
-            git commit -m "results update $(date -u +%FT%TZ)"
-            git push
-          fi
+          end=$((SECONDS + 50 * 60))
+          while [ $SECONDS -lt $end ]; do
+            python3 scripts/fetch_data.py > /dev/null && python3 scripts/build_site.py > /dev/null
+            git add data.json data/ index.html
+            if ! git diff --cached --quiet; then
+              git commit -m "results update $(date -u +%FT%TZ)"
+              git push || {
+                git fetch -q
+                git reset -q --hard origin/main
+              }
+              echo "pushed at $(date -u +%FT%TZ)"
+            fi
+            sleep 55
+          done

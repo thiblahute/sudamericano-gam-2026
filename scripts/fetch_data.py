@@ -13,6 +13,7 @@ import json
 import os
 import ssl
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import quote
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -32,6 +33,25 @@ CTX.check_hostname = False
 CTX.verify_mode = ssl.CERT_NONE
 
 
+def fetch_one(job):
+    sub, cat, conc, mod, gen = job
+    url = f"{BASE}/{sub}/{quote(cat)}/resultados/{conc}/{mod}/{gen}.json"
+    try:
+        with urllib.request.urlopen(url, context=CTX, timeout=20) as r:
+            body = r.read()
+    except Exception:
+        return None
+    if b'"query"' not in body:
+        return None
+    name = f"sub{sub}_{cat.replace(' ', '_')}_{conc}_{mod}_{gen}.json"
+    with open(os.path.join(RAW, name), "wb") as f:
+        f.write(body)
+    return {
+        "subdivision": sub, "categoria": cat, "concurso": conc,
+        "modalidad": mod, "genero": gen, "file": f"data/raw/{name}",
+    }
+
+
 def main():
     os.makedirs(RAW, exist_ok=True)
     datadir = os.path.join(HERE, "data")
@@ -40,29 +60,15 @@ def main():
             context=CTX, timeout=20) as r:
         with open(os.path.join(datadir, "getCompetence.json"), "wb") as f:
             f.write(r.read())
-    manifest = []
-    ok = 0
-    for sub, cats in SUBDIVISIONS.items():
-        for cat, conc, mod, gen in itertools.product(cats, CONCURSOS, MODALIDADES, GENEROS):
-            url = f"{BASE}/{sub}/{quote(cat)}/resultados/{conc}/{mod}/{gen}.json"
-            try:
-                with urllib.request.urlopen(url, context=CTX, timeout=20) as r:
-                    body = r.read()
-            except Exception:
-                continue
-            if b'"query"' not in body:
-                continue
-            name = f"sub{sub}_{cat.replace(' ', '_')}_{conc}_{mod}_{gen}.json"
-            with open(os.path.join(RAW, name), "wb") as f:
-                f.write(body)
-            manifest.append({
-                "subdivision": sub, "categoria": cat, "concurso": conc,
-                "modalidad": mod, "genero": gen, "file": f"data/raw/{name}",
-            })
-            ok += 1
+    jobs = [(sub, cat, conc, mod, gen)
+            for sub, cats in SUBDIVISIONS.items()
+            for cat, conc, mod, gen in itertools.product(cats, CONCURSOS, MODALIDADES, GENEROS)]
+    with ThreadPoolExecutor(max_workers=16) as pool:
+        results = list(pool.map(fetch_one, jobs))
+    manifest = [r for r in results if r]
     with open(os.path.join(datadir, "manifest.json"), "w") as f:
         json.dump(manifest, f, indent=1)
-    print(f"{ok} result files fetched into data/raw/")
+    print(f"{len(manifest)} result files fetched into data/raw/")
 
 
 if __name__ == "__main__":
