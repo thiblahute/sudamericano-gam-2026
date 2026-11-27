@@ -1,0 +1,44 @@
+name: update-results
+
+on:
+  # GitHub's minute cron is unreliable (often never fires), so each
+  # scheduled run here keeps a runner alive and updates in a loop
+  # every minute; the hourly schedule just re-launches it.
+  schedule:
+    - cron: "0 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-results
+  cancel-in-progress: true
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Update loop (every minute for ~50 minutes)
+        timeout-minutes: 55
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          end=$((SECONDS + 50 * 60))
+          while [ $SECONDS -lt $end ]; do
+            python3 scripts/fetch_data.py > /dev/null && python3 scripts/build_site.py > /dev/null
+            git add data.json data/ index.html
+            if ! git diff --cached --quiet; then
+              git commit -m "results update $(date -u +%FT%TZ)"
+              git push || {
+                git fetch -q
+                git reset -q --hard origin/main
+              }
+              echo "pushed at $(date -u +%FT%TZ)"
+            fi
+            sleep 55
+          done

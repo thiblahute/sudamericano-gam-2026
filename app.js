@@ -180,7 +180,7 @@
         <div class="table-scroll"><table>
           <thead><tr>
             <th class="num">Puesto</th><th class="num col-bib">Nº</th><th>Nombre</th>
-            <th class="num col-aparato">D</th><th class="num col-aparato">${esc(extraLabel)}</th><th class="num">Nota</th>
+            <th class="num">Nota</th><th class="num col-detalle">D</th><th class="num col-detalle">${esc(extraLabel)}</th>
           </tr></thead>
           <tbody>${filas.map((f) => {
             const cell = f.aparatos[ap];
@@ -191,9 +191,9 @@
               <td class="num col-bib">${f.bib ?? ""}</td>
               <td class="nombre"><span class="nombre-gymnasta">${esc(f.nombre)}</span>
                   <span class="pais">${esc(pais(f.siglas))}</span></td>
-              <td class="num col-aparato">${fmt(cell.d)}</td>
-              <td class="num col-aparato">${fmt(cell.extra)}</td>
               <td class="num total">${fmt(cell.nota)}</td>
+              <td class="num col-detalle">${fmt(cell.d)}</td>
+              <td class="num col-detalle">${fmt(cell.extra)}</td>
             </tr>`;
           }).join("")}</tbody>
         </table></div>`;

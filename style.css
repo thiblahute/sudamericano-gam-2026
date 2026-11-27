@@ -319,6 +319,7 @@ td.medalla { font-size: 1.1rem; }
 
   /* mobile-first: only the essentials fit on a phone, no scrolling needed */
   .col-bib, .col-aparato { display: none; }
+  .col-detalle { font-size: 0.85rem; }
   tbody td { padding: 0.5rem 0.5rem; }
   thead th { padding: 0.5rem 0.5rem; }
   td.total, td.puesto { font-size: 1rem; }
