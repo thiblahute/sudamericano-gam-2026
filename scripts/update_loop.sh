@@ -18,7 +18,13 @@ while true; do
     if ! git diff --cached --quiet; then
       git commit -qm "results update $(date -u +%FT%TZ)"
       for i in 1 2 3; do
-        git push -q 2>/dev/null && { echo "pushed $(date -u +%FT%TZ)"; break; }
+        git push -q 2>/dev/null && {
+          curl -s -o /dev/null "https://purge.jsdelivr.net/gh/thiblahute/sudamericano-gam-2026@main/data.json"
+          curl -s -o /dev/null "https://purge.jsdelivr.net/gh/thiblahute/sudamericano-gam-2026@main/app.js"
+          curl -s -o /dev/null "https://purge.jsdelivr.net/gh/thiblahute/sudamericano-gam-2026@main/index.html"
+          echo "pushed+purged $(date -u +%FT%TZ)"
+          break;
+        }
         git fetch -q origin 2>/dev/null
         git reset -q --hard origin/main 2>/dev/null
         git add -A
