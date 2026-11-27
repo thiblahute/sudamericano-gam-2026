@@ -1,335 +1,244 @@
-/* Sudamericano Infanto Juvenil GAM GAF 2026 — results site
-   Identity: arena scoreboard. Ink panels, LED-yellow scores, carpet blue. */
+/* Resultados GAM: arena scoreboard. Ink panels, LED-yellow scores.
+   Mobile first; wider screens only get more breathing room. */
 
 :root {
-  --papel: #f2f4f1;
   --tinta: #101826;
-  --tinta-suave: #1c2940;
-  --carpeta: #2158a8;
-  --carpeta-viva: #3d7ae0;
+  --fila: #16213a;
+  --fila-oro: #2a2a22;
+  --fila-plata: #212b3e;
+  --fila-bronce: #2a2229;
+  --linea: rgba(255, 255, 255, 0.07);
+  --texto: #e9edf4;
+  --apagado: #8f9bb0;
   --led: #ffd52e;
-  --texto-panel: #e8ecf3;
-  --texto-apagado: #8b97ab;
+  --azul: #6ea0f0;
   --oro: #f5c542;
-  --plata: #c3cad4;
-  --bronce: #cd8f5e;
-  --linea: rgba(255, 255, 255, 0.08);
-  --borde: #d5d9d3;
-  --peligro: #b3402a;
-  font-size: 16px;
+  --plata: #cfd6e0;
+  --bronce: #dc9b6a;
+  --verde: #3ecf6f;
+  --ambar: #f3a43c;
+  --alto-nav: 52px;
 }
 
 * { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
 
 body {
   margin: 0;
-  background: var(--papel);
-  color: var(--tinta);
-  font-family: "Instrument Sans", system-ui, sans-serif;
-  line-height: 1.45;
-}
-
-/* ---------- Masthead: the arena board ---------- */
-
-.masthead {
   background: var(--tinta);
-  color: var(--texto-panel);
-  border-bottom: 4px solid var(--led);
+  color: var(--texto);
+  font: 15px/1.4 "Instrument Sans", system-ui, sans-serif;
 }
 
-.masthead-inner {
-  max-width: 72rem;
-  margin: 0 auto;
-  padding: 1.6rem 1.25rem 1.3rem;
-}
+a { color: var(--azul); }
+.ancho { max-width: 64rem; margin: 0 auto; padding: 0 10px; }
 
-.masthead-kicker {
-  margin: 0 0 0.3rem;
-  color: var(--texto-apagado);
-  font-size: 0.85rem;
-  letter-spacing: 0.04em;
-}
+/* ---------- header ---------- */
 
-.masthead-title {
-  margin: 0;
+.cabecera { border-bottom: 3px solid var(--led); padding: 12px 0 10px; }
+.lugar { margin: 0; color: var(--apagado); font-size: 13px; }
+.cabecera h1 {
+  margin: 2px 0 0;
   font-family: "Archivo", sans-serif;
-  font-variation-settings: "wdth" 110;
-  font-weight: 800;
+  font-stretch: 80%;
+  font-weight: 850;
+  font-size: clamp(1.45rem, 7vw, 2.7rem);
+  line-height: 1;
   text-transform: uppercase;
-  font-size: clamp(1.5rem, 4.5vw, 3.1rem);
-  line-height: 1.02;
-  letter-spacing: 0.01em;
   color: var(--led);
-  text-shadow: 0 0 22px rgba(255, 213, 46, 0.25);
 }
+.sub { margin: 4px 0 0; font-size: 14px; }
+.estado { margin: 6px 0 0; display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--apagado); }
+.punto { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--apagado); }
+.estado.vivo .punto { background: var(--verde); box-shadow: 0 0 6px var(--verde); animation: latido 2.4s ease-in-out infinite; }
+.estado.mal .punto { background: var(--ambar); }
+.estado.mal { color: var(--ambar); }
+@keyframes latido { 50% { opacity: 0.35; } }
 
-.masthead-meta {
-  margin: 0.7rem 0 0;
+/* ---------- event chips (sticky) ---------- */
+
+.eventos {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--tinta);
+  border-bottom: 1px solid var(--linea);
+}
+#chips {
   display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  color: var(--texto-panel);
-  font-size: 0.95rem;
+  gap: 6px;
+  overflow-x: auto;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  scrollbar-width: none;
 }
-
-.masthead-meta .dot {
-  width: 5px;
-  height: 5px;
+#chips::-webkit-scrollbar { display: none; }
+.chip {
+  position: relative;
+  flex: none;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: var(--fila);
+  color: var(--texto);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.chip small { margin-left: 3px; color: var(--apagado); font-weight: 500; font-variant-numeric: tabular-nums; }
+.chip.vacio { color: var(--apagado); }
+.chip[aria-current="page"] { background: var(--led); color: var(--tinta); }
+.chip[aria-current="page"] small { color: rgba(16, 24, 38, 0.65); }
+.chip.nuevo::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  background: var(--carpeta-viva);
+  background: var(--led);
+  box-shadow: 0 0 0 2px var(--tinta);
 }
-
-.masthead-actualizado {
-  margin: 0.35rem 0 0;
-  font-size: 0.85rem;
-  color: var(--texto-apagado);
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-}
-
-.latido {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #3ecf6f;
-  box-shadow: 0 0 6px rgba(62, 207, 111, 0.8);
-  animation: latido 2.2s ease-in-out infinite;
-}
-
-@keyframes latido {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.35; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .latido { animation: none; }
-}
-
-/* ---------- Layout ---------- */
-
-.layout {
-  max-width: 72rem;
-  margin: 0 auto;
-  padding: 1.25rem 1.25rem 3rem;
-}
-
-.controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.8rem 1rem;
-  align-items: end;
-  margin: 1.4rem 0 0.9rem;
-}
-
-.control { display: flex; flex-direction: column; gap: 0.25rem; }
-.control.grow { flex: 1 1 14rem; }
-
-.control label {
-  font-size: 0.78rem;
-  color: #5c6675;
-}
-
-.control select,
-.control input {
-  font: inherit;
-  padding: 0.45rem 0.65rem;
-  border: 1px solid var(--borde);
-  border-radius: 6px;
-  background: #fff;
-  color: var(--tinta);
-  min-width: 9rem;
-}
-
-.control.grow input { width: 100%; }
-
-.control select:focus-visible,
-.control input:focus-visible,
-.views button:focus-visible {
-  outline: 3px solid var(--carpeta-viva);
+.chip:focus-visible, input:focus-visible, select:focus-visible, th:focus-visible, .desplegar:focus-visible {
+  outline: 2px solid var(--led);
   outline-offset: 2px;
 }
 
-/* ---------- View tabs ---------- */
+/* ---------- tools ---------- */
 
-.views {
-  display: flex;
-  gap: 0.35rem;
-  margin: 0 0 1rem;
-  border-bottom: 2px solid var(--borde);
-}
-
-.views button {
+.herramientas { display: flex; gap: 8px; margin: 10px 0; }
+.herramientas input, .herramientas select {
   font: inherit;
-  font-weight: 600;
-  padding: 0.5rem 0.9rem;
-  border: none;
-  background: none;
-  color: #5c6675;
-  cursor: pointer;
-  border-bottom: 3px solid transparent;
-  margin-bottom: -2px;
+  font-size: 16px; /* avoids iOS zoom on focus */
+  color: var(--texto);
+  background: var(--fila);
+  border: 1px solid var(--linea);
+  border-radius: 8px;
+  padding: 8px 10px;
 }
+.herramientas input { flex: 1; min-width: 0; }
 
-.views button[aria-selected="true"] {
-  color: var(--carpeta);
-  border-bottom-color: var(--carpeta);
-}
+/* ---------- sections ---------- */
 
-.views button:hover { color: var(--tinta); }
-
-/* ---------- Result panels (judging monitor look) ---------- */
-
-.panel-wrap { margin-top: 0.5rem; }
-
-.panel-head h2 {
+.seccion { margin: 6px 0 22px; }
+.seccion h2 {
   margin: 0;
   font-family: "Archivo", sans-serif;
-  font-variation-settings: "wdth" 105;
-  font-weight: 750;
-  font-size: 1.25rem;
+  font-stretch: 90%;
+  font-weight: 800;
+  font-size: 20px;
 }
+.seccion .meta { margin: 2px 0 8px; color: var(--apagado); font-size: 13px; }
+.aviso { padding: 14px; border: 1px dashed var(--linea); border-radius: 10px; color: var(--apagado); }
 
-.panel-head p {
-  margin: 0.15rem 0 0.9rem;
-  color: #5c6675;
-  font-size: 0.9rem;
-}
+/* ---------- tables ---------- */
 
-.table-scroll { overflow-x: auto; }
-
-table {
-  width: 100%;
-  border-collapse: collapse;
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th {
+  position: sticky;
+  top: var(--alto-nav);
+  z-index: 2;
   background: var(--tinta);
-  color: var(--texto-panel);
-  border-radius: 10px;
-  overflow: hidden;
-  font-variant-numeric: tabular-nums;
-}
-
-thead th {
-  font-family: "Archivo", sans-serif;
-  font-weight: 650;
-  font-size: 0.72rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  text-align: left;
-  color: var(--texto-apagado);
-  background: var(--tinta-suave);
-  padding: 0.55rem 0.75rem;
+  color: var(--apagado);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: right;
+  padding: 8px 5px;
   border-bottom: 1px solid var(--linea);
   white-space: nowrap;
   cursor: pointer;
   user-select: none;
 }
+th.c-n { text-align: left; }
+th[aria-sort="ascending"]::after { content: " ▲"; color: var(--led); font-size: 9px; }
+th[aria-sort="descending"]::after { content: " ▼"; color: var(--led); font-size: 9px; }
 
-thead th[data-dir]::after {
-  content: " ▲";
-  font-size: 0.65rem;
-  color: var(--led);
-}
-
-thead th[data-dir="desc"]::after { content: " ▼"; }
-
-thead th.num, td.num { text-align: right; }
-
-tbody td {
-  padding: 0.55rem 0.75rem;
+td {
+  padding: 7px 5px;
+  background: var(--fila);
   border-bottom: 1px solid var(--linea);
-  vertical-align: top;
-}
-
-tbody tr:last-child td { border-bottom: none; }
-
-td.puesto {
-  font-family: "Archivo", sans-serif;
-  font-weight: 800;
-  font-size: 1.05rem;
-}
-
-td.nombre .nombre-gymnasta { font-weight: 650; display: block; }
-td.nombre .pais { color: var(--texto-apagado); font-size: 0.85rem; display: block; }
-
-td.nota-app { white-space: nowrap; }
-td.nota-app .d { color: var(--texto-apagado); font-size: 0.8rem; display: block; }
-td.nota-app .b { color: var(--texto-apagado); font-size: 0.8rem; display: block; }
-
-td.total {
-  font-family: "Archivo", sans-serif;
-  font-weight: 800;
-  font-size: 1.15rem;
-  color: var(--led);
+  text-align: right;
+  vertical-align: middle;
   white-space: nowrap;
 }
-
-/* podium tints */
-tr.oro td { background: rgba(245, 197, 66, 0.10); }
-tr.plata td { background: rgba(195, 202, 212, 0.09); }
-tr.bronce td { background: rgba(205, 143, 94, 0.10); }
-
-tr.oro td.puesto { color: var(--oro); }
-tr.plata td.puesto { color: var(--plata); }
-tr.bronce td.puesto { color: var(--bronce); }
-
-.vacio {
-  padding: 1.2rem;
-  background: #fff;
-  border: 1px dashed var(--borde);
-  border-radius: 10px;
-  color: #5c6675;
-}
-
-/* apparatus view sub-tables */
-.aparato-bloque { margin-bottom: 1.6rem; }
-.aparato-bloque h3 {
-  margin: 0 0 0.5rem;
+td.c-p {
+  width: 2.3rem;
+  min-width: 2.3rem;
+  text-align: center;
   font-family: "Archivo", sans-serif;
-  font-weight: 750;
-  font-size: 1rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--carpeta);
+  font-weight: 800;
+  font-size: 16px;
+}
+td.c-p i { font-style: normal; font-weight: 600; color: var(--apagado); }
+td.c-n { text-align: left; white-space: normal; }
+td.c-n b { display: block; font-weight: 650; line-height: 1.2; }
+td.c-n span { display: block; margin-top: 1px; color: var(--apagado); font-size: 12.5px; }
+td.c-nota, td.c-total {
+  font-family: "Archivo", sans-serif;
+  font-stretch: 85%;
+  font-weight: 800;
+  font-size: 17px;
+  color: var(--led);
+}
+td.c-x { color: var(--apagado); font-size: 13px; }
+td.c-ap b { display: block; font-weight: 650; }
+td.c-ap b sup { margin-left: 2px; color: var(--apagado); font-size: 10px; font-weight: 500; }
+td.c-ap span { display: block; color: var(--apagado); font-size: 11px; }
+
+td:last-child, th:last-child { padding-right: 8px; }
+
+tr.oro td { background: var(--fila-oro); }
+tr.plata td { background: var(--fila-plata); }
+tr.bronce td { background: var(--fila-bronce); }
+tr.oro td.c-p { color: var(--oro); }
+tr.plata td.c-p { color: var(--plata); }
+tr.bronce td.c-p { color: var(--bronce); }
+
+/* a score that just arrived or changed */
+tr.cambio td { animation: destello 7s ease-out; }
+@keyframes destello {
+  from { box-shadow: inset 0 0 0 100vmax rgba(255, 213, 46, 0.3); }
+  to { box-shadow: inset 0 0 0 100vmax rgba(255, 213, 46, 0); }
 }
 
-/* medallero */
-td.medalla { font-size: 1.1rem; }
-.medallero-oro td.oro-n { color: var(--oro); font-weight: 700; }
-.medallero-plata td.plata-n { color: var(--plata); font-weight: 700; }
-.medallero-bronce td.bronce-n { color: var(--bronce); font-weight: 700; }
+/* wide tables (all-around, teams): scroll sideways, rank and name stay put */
+.desplazable { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.desplazable th { position: static; top: auto; }
+.ancha th.c-p, .ancha td.c-p { position: sticky; top: auto; left: 0; z-index: 1; }
+.ancha th.c-n, .ancha td.c-n { position: sticky; top: auto; left: 2.3rem; z-index: 1; min-width: 8.5rem; max-width: 9.5rem; }
+.ancha th.c-p, .ancha th.c-n { background: var(--tinta); }
+.ancha td.c-n { box-shadow: 1px 0 0 var(--linea); }
 
-#tabla-medallero tbody td.pais-celda { font-weight: 650; }
-
-/* ---------- Footer ---------- */
-
-.pie {
-  max-width: 72rem;
-  margin: 0 auto;
-  padding: 0 1.25rem 2.5rem;
-  color: #5c6675;
-  font-size: 0.85rem;
+/* teams: gymnast rows under an opened country */
+.desplegar {
+  all: unset;
+  cursor: pointer;
+  display: block;
 }
+td.c-n .desplegar b { display: inline; }
+.desplegar::before { content: "▸ "; color: var(--apagado); }
+.desplegar[aria-expanded="true"]::before { content: "▾ "; }
+tr.gimnasta td { background: var(--tinta); font-size: 13px; }
+tr.gimnasta td.c-n { padding-left: 14px; color: var(--texto); }
+tr.gimnasta td.no-cuenta { color: var(--apagado); text-decoration: line-through; }
+tr.gimnasta td.c-p { font-size: 12px; color: var(--apagado); font-weight: 500; }
 
-.pie a { color: var(--carpeta); }
+/* ---------- legend, footer ---------- */
 
-@media (max-width: 640px) {
-  .controls { flex-direction: column; align-items: stretch; }
-  .control.grow { flex: 0 0 auto; }
-  .control select, .control input { min-width: 0; width: 100%; }
+.leyenda { margin: 26px 0 10px; color: var(--apagado); font-size: 13px; }
+.leyenda p { margin: 0 0 4px; }
+.pie { padding-top: 6px; padding-bottom: 28px; color: var(--apagado); font-size: 13px; }
 
-  /* mobile-first: only the essentials fit on a phone, no scrolling needed */
-  .col-bib, .col-aparato { display: none; }
-  .col-detalle { font-size: 0.85rem; }
-  tbody td { padding: 0.5rem 0.5rem; }
-  thead th { padding: 0.5rem 0.5rem; }
-  td.total, td.puesto { font-size: 1rem; }
-}
+/* ---------- wider screens ---------- */
 
-@media print {
-  .controls, .views { display: none; }
-  table { background: #fff; color: #000; }
+@media (min-width: 720px) {
+  .ancho { padding: 0 20px; }
+  .cabecera { padding: 22px 0 16px; }
+  td, th { padding-left: 10px; padding-right: 10px; }
+  td.c-x { font-size: 14px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  * { transition: none !important; animation: none !important; }
+  .estado.vivo .punto, tr.cambio td { animation: none; }
 }
