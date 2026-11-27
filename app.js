@@ -3,7 +3,7 @@
   "use strict";
 
   let D = null;
-  const PAISES = D.paises;
+  let PAISES = {};
 
   const $ = (id) => document.getElementById(id);
   const selCategoria = $("sel-categoria");
@@ -291,6 +291,7 @@
         if (D && datos.actualizado === D.actualizado) return false;
         const primeraVez = !D;
         D = datos;
+        PAISES = datos.paises;
         window.SITE_DATA = datos;
         if (primeraVez) {
           pintarMasthead();
