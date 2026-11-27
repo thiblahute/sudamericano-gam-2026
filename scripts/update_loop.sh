@@ -5,8 +5,16 @@
 set -u
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 LOCK="/tmp/sudamericano-update.lock"
-exec 9>"$LOCK"
-flock -n 9 || { echo "another update loop is already running, exiting"; exit 0; }
+if ! mkdir "$LOCK" 2>/dev/null; then
+  # stale lock takeover: older than 15 min means a crashed loop left it
+  if [ -n "$(find "$LOCK" -maxdepth 0 -mmin +15 2>/dev/null)" ]; then
+    rmdir "$LOCK" && mkdir "$LOCK"
+  else
+    echo "another update loop is already running, exiting"
+    exit 0
+  fi
+fi
+trap 'rmdir "$LOCK" 2>/dev/null' EXIT
 cd "$REPO_DIR"
 
 while true; do
