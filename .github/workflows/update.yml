@@ -1,0 +1,34 @@
+name: update-results
+
+on:
+  schedule:
+    - cron: "* * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-results
+  cancel-in-progress: true
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python3 fetch_data.py && python3 build_site.py
+      - name: Commit and push if results changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/data.js data/
+          if git diff --cached --quiet; then
+            echo "No changes"
+          else
+            git commit -m "results update $(date -u +%FT%TZ)"
+            git push
+          fi

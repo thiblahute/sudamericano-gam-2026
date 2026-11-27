@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sudamericano Infanto Juvenil GAM GAF 2026 — Resultados</title>
+<meta name="description" content="Resultados en vivo del Sudamericano Infanto Juvenil de Gimnasia Artística, Santa Cruz de la Sierra, Bolivia.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Instrument+Sans:ital,wght@0,400..700;1,400..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <p class="masthead-kicker" id="masthead-lugar"></p>
+    <h1 class="masthead-title" id="masthead-nombre"></h1>
+    <p class="masthead-meta"><span id="masthead-fechas"></span><span class="dot" aria-hidden="true"></span><span id="masthead-modalidad"></span></p>
+  </div>
+</header>
+
+<main class="layout">
+
+  <section class="controls" aria-label="Filtros">
+    <div class="control">
+      <label for="sel-categoria">Categoría</label>
+      <select id="sel-categoria"></select>
+    </div>
+    <div class="control grow">
+      <label for="buscar">Buscar gimnasta o país</label>
+      <input id="buscar" type="search" placeholder="Ej. Montoto o Argentina…" autocomplete="off">
+    </div>
+  </section>
+
+  <div class="views" role="tablist" aria-label="Vistas">
+    <button role="tab" id="tab-general" aria-selected="true">Clasificación</button>
+    <button role="tab" id="tab-aparatos" aria-selected="false">Por aparato</button>
+    <button role="tab" id="tab-medallero" aria-selected="false">Medallero</button>
+  </div>
+
+  <section id="vista-general" class="panel-wrap">
+    <div class="panel-head">
+      <h2>Resultados</h2>
+      <p>Todas las clasificaciones publicadas para la combinación elegida.</p>
+    </div>
+    <p id="vacio-general" class="vacio" hidden>Sin resultados publicados para esta combinación todavía.</p>
+  </section>
+
+  <section id="vista-aparatos" class="panel-wrap" hidden>
+    <div class="panel-head"><h2>Notas por aparato</h2><p id="subtitulo-aparatos"></p></div>
+    <div id="aparatos-contenido"></div>
+  </section>
+
+  <section id="vista-medallero" class="panel-wrap" hidden>
+    <div class="panel-head">
+      <h2>Medallero</h2>
+      <p>Oro, plata y bronce sumados en todas las clasificaciones publicadas.</p>
+    </div>
+    <div class="table-scroll"><table id="tabla-medallero"><thead></thead><tbody></tbody></table></div>
+  </section>
+
+</main>
+
+<footer class="pie">
+  <p>Resultados oficiales publicados por
+     <a href="https://consugi.consugisoft.com/Artistica/152" rel="noopener">CONSUGISOFT</a>
+     para la Confederación Sudamericana de Gimnasia.</p>
+  <p id="pie-actualizado"></p>
+</footer>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

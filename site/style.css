@@ -1,0 +1,300 @@
+/* Sudamericano Infanto Juvenil GAM GAF 2026 — results site
+   Identity: arena scoreboard. Ink panels, LED-yellow scores, carpet blue. */
+
+:root {
+  --papel: #f2f4f1;
+  --tinta: #101826;
+  --tinta-suave: #1c2940;
+  --carpeta: #2158a8;
+  --carpeta-viva: #3d7ae0;
+  --led: #ffd52e;
+  --texto-panel: #e8ecf3;
+  --texto-apagado: #8b97ab;
+  --oro: #f5c542;
+  --plata: #c3cad4;
+  --bronce: #cd8f5e;
+  --linea: rgba(255, 255, 255, 0.08);
+  --borde: #d5d9d3;
+  --peligro: #b3402a;
+  font-size: 16px;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--papel);
+  color: var(--tinta);
+  font-family: "Instrument Sans", system-ui, sans-serif;
+  line-height: 1.45;
+}
+
+/* ---------- Masthead: the arena board ---------- */
+
+.masthead {
+  background: var(--tinta);
+  color: var(--texto-panel);
+  border-bottom: 4px solid var(--led);
+}
+
+.masthead-inner {
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 1.6rem 1.25rem 1.3rem;
+}
+
+.masthead-kicker {
+  margin: 0 0 0.3rem;
+  color: var(--texto-apagado);
+  font-size: 0.85rem;
+  letter-spacing: 0.04em;
+}
+
+.masthead-title {
+  margin: 0;
+  font-family: "Archivo", sans-serif;
+  font-variation-settings: "wdth" 110;
+  font-weight: 800;
+  text-transform: uppercase;
+  font-size: clamp(1.5rem, 4.5vw, 3.1rem);
+  line-height: 1.02;
+  letter-spacing: 0.01em;
+  color: var(--led);
+  text-shadow: 0 0 22px rgba(255, 213, 46, 0.25);
+}
+
+.masthead-meta {
+  margin: 0.7rem 0 0;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--texto-panel);
+  font-size: 0.95rem;
+}
+
+.masthead-meta .dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--carpeta-viva);
+}
+
+/* ---------- Layout ---------- */
+
+.layout {
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 1.25rem 1.25rem 3rem;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem 1rem;
+  align-items: end;
+  margin: 1.4rem 0 0.9rem;
+}
+
+.control { display: flex; flex-direction: column; gap: 0.25rem; }
+.control.grow { flex: 1 1 14rem; }
+
+.control label {
+  font-size: 0.78rem;
+  color: #5c6675;
+}
+
+.control select,
+.control input {
+  font: inherit;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--borde);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--tinta);
+  min-width: 9rem;
+}
+
+.control.grow input { width: 100%; }
+
+.control select:focus-visible,
+.control input:focus-visible,
+.views button:focus-visible {
+  outline: 3px solid var(--carpeta-viva);
+  outline-offset: 2px;
+}
+
+/* ---------- View tabs ---------- */
+
+.views {
+  display: flex;
+  gap: 0.35rem;
+  margin: 0 0 1rem;
+  border-bottom: 2px solid var(--borde);
+}
+
+.views button {
+  font: inherit;
+  font-weight: 600;
+  padding: 0.5rem 0.9rem;
+  border: none;
+  background: none;
+  color: #5c6675;
+  cursor: pointer;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -2px;
+}
+
+.views button[aria-selected="true"] {
+  color: var(--carpeta);
+  border-bottom-color: var(--carpeta);
+}
+
+.views button:hover { color: var(--tinta); }
+
+/* ---------- Result panels (judging monitor look) ---------- */
+
+.panel-wrap { margin-top: 0.5rem; }
+
+.panel-head h2 {
+  margin: 0;
+  font-family: "Archivo", sans-serif;
+  font-variation-settings: "wdth" 105;
+  font-weight: 750;
+  font-size: 1.25rem;
+}
+
+.panel-head p {
+  margin: 0.15rem 0 0.9rem;
+  color: #5c6675;
+  font-size: 0.9rem;
+}
+
+.table-scroll { overflow-x: auto; }
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--tinta);
+  color: var(--texto-panel);
+  border-radius: 10px;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+
+thead th {
+  font-family: "Archivo", sans-serif;
+  font-weight: 650;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-align: left;
+  color: var(--texto-apagado);
+  background: var(--tinta-suave);
+  padding: 0.55rem 0.75rem;
+  border-bottom: 1px solid var(--linea);
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+
+thead th[data-dir]::after {
+  content: " ▲";
+  font-size: 0.65rem;
+  color: var(--led);
+}
+
+thead th[data-dir="desc"]::after { content: " ▼"; }
+
+thead th.num, td.num { text-align: right; }
+
+tbody td {
+  padding: 0.55rem 0.75rem;
+  border-bottom: 1px solid var(--linea);
+  vertical-align: top;
+}
+
+tbody tr:last-child td { border-bottom: none; }
+
+td.puesto {
+  font-family: "Archivo", sans-serif;
+  font-weight: 800;
+  font-size: 1.05rem;
+}
+
+td.nombre .nombre-gymnasta { font-weight: 650; display: block; }
+td.nombre .pais { color: var(--texto-apagado); font-size: 0.85rem; display: block; }
+
+td.nota-app { white-space: nowrap; }
+td.nota-app .d { color: var(--texto-apagado); font-size: 0.8rem; display: block; }
+td.nota-app .b { color: var(--texto-apagado); font-size: 0.8rem; display: block; }
+
+td.total {
+  font-family: "Archivo", sans-serif;
+  font-weight: 800;
+  font-size: 1.15rem;
+  color: var(--led);
+  white-space: nowrap;
+}
+
+/* podium tints */
+tr.oro td { background: rgba(245, 197, 66, 0.10); }
+tr.plata td { background: rgba(195, 202, 212, 0.09); }
+tr.bronce td { background: rgba(205, 143, 94, 0.10); }
+
+tr.oro td.puesto { color: var(--oro); }
+tr.plata td.puesto { color: var(--plata); }
+tr.bronce td.puesto { color: var(--bronce); }
+
+.vacio {
+  padding: 1.2rem;
+  background: #fff;
+  border: 1px dashed var(--borde);
+  border-radius: 10px;
+  color: #5c6675;
+}
+
+/* apparatus view sub-tables */
+.aparato-bloque { margin-bottom: 1.6rem; }
+.aparato-bloque h3 {
+  margin: 0 0 0.5rem;
+  font-family: "Archivo", sans-serif;
+  font-weight: 750;
+  font-size: 1rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--carpeta);
+}
+
+/* medallero */
+td.medalla { font-size: 1.1rem; }
+.medallero-oro td.oro-n { color: var(--oro); font-weight: 700; }
+.medallero-plata td.plata-n { color: var(--plata); font-weight: 700; }
+.medallero-bronce td.bronce-n { color: var(--bronce); font-weight: 700; }
+
+#tabla-medallero tbody td.pais-celda { font-weight: 650; }
+
+/* ---------- Footer ---------- */
+
+.pie {
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 0 1.25rem 2.5rem;
+  color: #5c6675;
+  font-size: 0.85rem;
+}
+
+.pie a { color: var(--carpeta); }
+
+@media (max-width: 640px) {
+  .controls { flex-direction: column; align-items: stretch; }
+  .control select { min-width: 0; width: 100%; }
+}
+
+@media print {
+  .controls, .views { display: none; }
+  table { background: #fff; color: #000; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
