@@ -4,7 +4,7 @@
 (() => {
   "use strict";
 
-  const POLL_MS = 15000;
+  const POLL_MS = 10000;
   const STALE_MS = 12 * 60 * 1000; // updater heartbeat is every 10 min
 
   const APARATOS = ["SUELO", "ARZONES", "ANILLAS", "SALTO", "PARALELAS", "BARRA"];

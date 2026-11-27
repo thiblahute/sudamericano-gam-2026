@@ -215,6 +215,15 @@ def discover(state):
     return True
 
 
+def has_data(state, sub, cat):
+    for conc in CONCURSOS:
+        for ap in APARATOS:
+            entry = state["files"].get(url_for(sub, cat, conc, ap))
+            if entry and '"list": [{' in entry["body"].replace('"list":[{', '"list": [{'):
+                return True
+    return False
+
+
 def build(state):
     paises = {}
     best = {}  # (sub, cat, conc, modalidad) -> (last-modified, query, file apparatus)
@@ -286,11 +295,14 @@ def write_json(path, obj, **kw):
 def main():
     state = load_json(STATE) or {}
     state.setdefault("files", {})
-    if not state.get("pares") or time.time() - state.get("descubierto", 0) > DISCOVERY_EVERY:
+    fresh_scan = not state.get("pares") or time.time() - state.get("descubierto", 0) > DISCOVERY_EVERY
+    if fresh_scan:
         if not discover(state):
             log("official site unreachable")
             return 1
-    urls = [url_for(s, c, conc, ap) for s, c in state["pares"]
+    # Between scans, only poll the categories that actually have men's results.
+    pares = state["pares"] if fresh_scan else [p for p in state["pares"] if has_data(state, *p)]
+    urls = [url_for(s, c, conc, ap) for s, c in (pares or state["pares"])
             for conc in CONCURSOS for ap in APARATOS]
     with ThreadPoolExecutor(16) as ex:
         got = list(ex.map(lambda u: fetch(u, state["files"].get(u)), urls))

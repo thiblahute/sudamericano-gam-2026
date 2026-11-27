@@ -7,7 +7,7 @@
 #   nohup scripts/run_updater.sh >> updater.log 2>&1 &
 set -u
 cd "$(dirname "$0")/.." || exit 1
-INTERVAL="${INTERVAL:-20}"
+INTERVAL="${INTERVAL:-10}"
 STOP_AT="${STOP_AT:-2026-11-30T12:00:00Z}"
 PIDFILE=/tmp/sudamericano-gam-2026-updater.pid
 

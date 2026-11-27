@@ -10,9 +10,9 @@ for phones.
 How it stays live:
 
 - `scripts/run_updater.sh` runs on a local machine and calls
-  `scripts/update.py` every 20 s. That polls the official JSON files
+  `scripts/update.py` every 10 s. That polls the official JSON files
   (conditional requests) and rewrites `data.json` only when a score changed,
   or every 10 min as a heartbeat.
 - Each `data.json` commit is pushed and deployed by `.github/workflows/pages.yml`.
-- The page re-reads `data.json` every 15 s and highlights rows that changed.
+- The page re-reads `data.json` every 10 s and highlights rows that changed.
   If the heartbeat is older than 12 min it says the data may be stale.
