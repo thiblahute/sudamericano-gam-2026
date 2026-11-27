@@ -130,6 +130,7 @@ a { color: var(--azul); }
   font-size: 20px;
 }
 .seccion .meta { margin: 2px 0 8px; color: var(--apagado); font-size: 13px; }
+.seccion .meta .adelantado { color: var(--led); }
 .aviso { padding: 14px; border: 1px dashed var(--linea); border-radius: 10px; color: var(--apagado); }
 
 /* ---------- tables ---------- */

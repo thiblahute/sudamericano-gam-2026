@@ -215,6 +215,68 @@ def discover(state):
     return True
 
 
+def competition_rank(rows, value):
+    """Official rule: equal totals share a place, the next one is skipped."""
+    rows.sort(key=lambda r: (-(value(r) or 0), r.get("b") or 0, r.get("pais") or ""))
+    for i, r in enumerate(rows):
+        v = value(r)
+        r["p"] = None if not v else (rows[i - 1]["p"] if i and value(rows[i - 1]) == v else i + 1)
+
+
+def refresh_rankings(eventos, when):
+    """The official all-around and team files are separate copies that the
+    server regenerates only now and then, so they can lag minutes behind the
+    apparatus results. For every apparatus whose results file is newer than
+    the copy, take the scores from it and recompute totals and places with
+    the official rules (all-around = sum of apparatus scores; team = best 4
+    per apparatus). Verified against the official copies on 2026-11-27."""
+    ci = {}
+    for ap in APARATOS:
+        secs = [s for s in eventos[ap] if s["concurso"] == "I" and s["modalidad"] in (ap, "PRIMER SALTO")]
+        if secs:
+            ci[ap] = (when[id(secs[0])], {r["b"]: r for r in secs[0]["filas"] if r["nota"] is not None})
+
+    for sec in eventos["general"]:
+        newer = sorted(ap for ap, (lm, _) in ci.items() if lm > when[id(sec)])
+        if not newer:
+            continue
+        rows = {r["b"]: r for r in sec["filas"]}
+        for ap in newer:
+            for b, r in ci[ap][1].items():
+                g = rows.setdefault(b, {"p": None, "n": r["n"], "b": b, "pais": r["pais"], "total": None, "ap": {}})
+                g["ap"][ap] = {"nota": r["nota"], "d": r["d"], "e": r["e"], "pen": r["pen"],
+                               "bon": r["bon"], "p": r["p"]}
+        for g in rows.values():
+            g["total"] = round(sum(c["nota"] for c in g["ap"].values() if c["nota"] is not None), 3)
+        sec["filas"] = list(rows.values())
+        competition_rank(sec["filas"], lambda r: r["total"])
+        sec["adelantado"] = newer
+
+    for sec in eventos["equipos"]:
+        newer = sorted(ap for ap, (lm, _) in ci.items() if lm > when[id(sec)])
+        if not newer:
+            continue
+        cuentan = [sum(1 for g in t["g"] if g["ap"].get(ap, {}).get("cuenta"))
+                   for t in sec["filas"] for ap in APARATOS]
+        k = max(cuentan + [0]) or 4
+        for t in sec["filas"]:
+            for ap in newer:
+                for g in t["g"]:
+                    r = ci[ap][1].get(g["b"])
+                    if r:
+                        g["ap"][ap] = {"nota": r["nota"], "cuenta": True}
+                notas = sorted(((g["ap"][ap]["nota"], g["b"]) for g in t["g"] if ap in g["ap"]), reverse=True)
+                top = {b for _, b in notas[:k]}
+                for g in t["g"]:
+                    if ap in g["ap"]:
+                        g["ap"][ap]["cuenta"] = g["b"] in top
+                if notas:
+                    t["ap"][ap] = round(sum(v for v, _ in notas[:k]), 3)
+            t["total"] = round(sum(t["ap"].values()), 3)
+        competition_rank(sec["filas"], lambda t: t["total"])
+        sec["adelantado"] = newer
+
+
 def has_data(state, sub, cat):
     for conc in CONCURSOS:
         for ap in APARATOS:
@@ -251,13 +313,16 @@ def build(state):
     categorias = []
     for sub, cat in state["pares"]:
         eventos = {e: [] for e in ["general", "equipos"] + APARATOS}
-        for (s, c, conc, _), (_, q, ap) in sorted(best.items(), key=lambda kv: kv[0][2:]):
+        when = {}
+        for (s, c, conc, _), (lm, q, ap) in sorted(best.items(), key=lambda kv: kv[0][2:]):
             if (s, c) != (sub, cat):
                 continue
             sec = section(q, conc, paises)
             if sec and sec["filas"]:
                 sec["oficial"] = official_url(sub, cat, conc, ap)
+                when[id(sec)] = lm
                 eventos[sec.pop("evento")].append(sec)
+        refresh_rankings(eventos, when)
         if any(eventos.values()):
             for secs in eventos.values():
                 secs.sort(key=lambda x: -CONCURSOS.index(x["concurso"]))

@@ -213,7 +213,11 @@
       : NOMBRE[st.ev] + (n > 1 && sec.modalidad !== st.ev ? ", " + sec.modalidad.toLowerCase() : "");
     let cuenta = `${sec.filas.length} ${sec.tipo === "equipos" ? "equipos" : "gimnastas"}`;
     if (sec.tipo === "aparato" && total && sec.filas.length < total) cuenta = `${sec.filas.length} de ${total} gimnastas`;
-    const meta = `${textoConcurso(sec)}. ${cuenta}. <a href="${esc(sec.oficial)}" rel="noopener">Ver en el sitio oficial</a>`;
+    let meta = `${textoConcurso(sec)}. ${cuenta}. <a href="${esc(sec.oficial)}" rel="noopener">Ver en el sitio oficial</a>`;
+    if (sec.adelantado && sec.adelantado.length) {
+      meta += `<br><span class="adelantado">Incluye las últimas notas de ${sec.adelantado.map((a) => NOMBRE[a]).join(", ")}` +
+        ", que el sitio oficial todavía no sumó a esta clasificación. Totales y puestos recalculados con la regla oficial.</span>";
+    }
 
     const head = cols.map((c) => {
       const sort = o.col === c.id ? (o.dir > 0 ? "ascending" : "descending") : null;
