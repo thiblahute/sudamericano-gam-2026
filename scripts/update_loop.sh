@@ -28,5 +28,5 @@ while true; do
       echo "no change $(date -u +%FT%TZ)"
     fi
   } || echo "ERROR in cycle $(date -u +%FT%TZ)"
-  sleep 55
+  sleep 20
 done
