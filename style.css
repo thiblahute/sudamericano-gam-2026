@@ -289,6 +289,12 @@ td.medalla { font-size: 1.1rem; }
   .controls { flex-direction: column; align-items: stretch; }
   .control.grow { flex: 0 0 auto; }
   .control select, .control input { min-width: 0; width: 100%; }
+
+  /* mobile-first: only the essentials fit on a phone, no scrolling needed */
+  .col-bib, .col-aparato { display: none; }
+  tbody td { padding: 0.5rem 0.5rem; }
+  thead th { padding: 0.5rem 0.5rem; }
+  td.total, td.puesto { font-size: 1rem; }
 }
 
 @media print {

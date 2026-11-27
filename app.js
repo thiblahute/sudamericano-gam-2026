@@ -97,11 +97,11 @@
 
   /* ---------- tables ---------- */
 
-  function celdaAparato(cell, extraLabel) {
-    if (!cell) return '<td class="num nota-app"></td>';
+  function celdaAparato(cell, extraLabel, cls) {
+    if (!cell) return `<td class="num nota-app ${cls || ""}"></td>`;
     const extra = cell.extra == null ? "" :
       `<span class="b">${esc(extraLabel)} ${fmt(cell.extra)}</span>`;
-    return `<td class="num nota-app"><span class="d">D ${fmt(cell.d)}</span>${fmt(cell.nota)}${extra}</td>`;
+    return `<td class="num nota-app ${cls || ""}"><span class="d">D ${fmt(cell.d)}</span>${fmt(cell.nota)}${extra}</td>`;
   }
 
   function filaGeneral(f, set) {
@@ -112,10 +112,10 @@
       : `<span class="pais">${esc(pais(f.siglas))}</span>`;
     return `<tr class="${claseMedalla}">
       <td class="num puesto">${f.puesto ?? "—"}</td>
-      <td class="num">${f.bib ?? ""}</td>
+      <td class="num col-bib">${f.bib ?? ""}</td>
       <td class="nombre"><span class="nombre-gymnasta">${esc(f.nombre)}</span>${sublinea}</td>
-      ${set.aparatos.map((a) => celdaAparato(f.aparatos[a], extraLabel)).join("")}
-      <td class="num total">${fmt(f.total)}</td>
+      ${set.aparatos.map((a) => celdaAparato(f.aparatos[a], extraLabel, "col-aparato")).join("")}
+      <td class="num total col-total">${fmt(f.total)}</td>
     </tr>`;
   }
 
@@ -139,9 +139,9 @@
         </div>
         <div class="table-scroll"><table>
           <thead><tr>
-            <th class="num">Puesto</th><th class="num">Nº</th><th>Nombre</th>
-            ${set.aparatos.map((a) => `<th class="num">${esc(nombreModalidad(a))}</th>`).join("")}
-            <th class="num">Total</th>
+            <th class="num">Puesto</th><th class="num col-bib">Nº</th><th>Nombre</th>
+            ${set.aparatos.map((a) => `<th class="num col-aparato">${esc(nombreModalidad(a))}</th>`).join("")}
+            <th class="num col-total">Total</th>
           </tr></thead>
           <tbody>${filas.map((f) => filaGeneral(f, set)).join("")}</tbody>
         </table></div>`;
@@ -174,8 +174,8 @@
         <h3>${esc(nombreModalidad(set.modalidad))} — Concurso ${esc(set.concurso)}</h3>
         <div class="table-scroll"><table>
           <thead><tr>
-            <th class="num">Puesto</th><th class="num">Nº</th><th>Nombre</th>
-            <th class="num">D</th><th class="num">${esc(extraLabel)}</th><th class="num">Nota</th>
+            <th class="num">Puesto</th><th class="num col-bib">Nº</th><th>Nombre</th>
+            <th class="num col-aparato">D</th><th class="num col-aparato">${esc(extraLabel)}</th><th class="num">Nota</th>
           </tr></thead>
           <tbody>${filas.map((f) => {
             const cell = f.aparatos[ap];
@@ -183,11 +183,11 @@
             const clase = p === 1 ? "oro" : p === 2 ? "plata" : p === 3 ? "bronce" : "";
             return `<tr class="${clase}">
               <td class="num puesto">${p ?? "—"}</td>
-              <td class="num">${f.bib ?? ""}</td>
+              <td class="num col-bib">${f.bib ?? ""}</td>
               <td class="nombre"><span class="nombre-gymnasta">${esc(f.nombre)}</span>
                   <span class="pais">${esc(pais(f.siglas))}</span></td>
-              <td class="num">${fmt(cell.d)}</td>
-              <td class="num">${fmt(cell.extra)}</td>
+              <td class="num col-aparato">${fmt(cell.d)}</td>
+              <td class="num col-aparato">${fmt(cell.extra)}</td>
               <td class="num total">${fmt(cell.nota)}</td>
             </tr>`;
           }).join("")}</tbody>
