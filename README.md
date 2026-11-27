@@ -9,7 +9,8 @@ for phones.
 
 How it stays live:
 
-- `scripts/run_updater.sh` runs on a local machine and calls
+- `scripts/run_updater.sh` runs on a local machine, from a dedicated clone
+  (it resets that clone to `origin/main` every cycle, so never edit there), and calls
   `scripts/update.py` every 10 s. That polls the official JSON files
   (conditional requests) and rewrites `data.json` only when a score changed,
   or every 10 min as a heartbeat.

@@ -136,6 +136,10 @@
     return r.p + (empates.get(r.p) > 1 ? '<i title="Empate">=</i>' : "");
   }
 
+  // The official site sometimes publishes D before the execution panel:
+  // E 0.000 then is a missing value, not a perfect routine.
+  const pendiente = (r) => r.e === 0 && r.d > 0;
+
   function quien(r) {
     return `<b>${esc(r.n)}</b><span>${bandera(r.pais)} ${esc(r.pais)}${r.b != null ? " · " + r.b : ""}</span>`;
   }
@@ -149,6 +153,7 @@
         if (c.id === "p") return `<td class="c-p">${puesto(r, empates)}</td>`;
         if (c.id === "n") return `<td class="c-n">${quien(r)}</td>`;
         if (c.id === "nota") return `<td class="c-nota">${r.x ? esc(r.x) : f3(r.nota)}</td>`;
+        if (c.id === "e" && pendiente(r)) return '<td class="c-x" title="Ejecución todavía no publicada">pend.</td>';
         return `<td class="c-x">${f3(c.val(r))}</td>`;
       });
     } else if (sec.tipo === "general") {
@@ -159,7 +164,7 @@
         if (c.id === "total") return `<td class="c-total">${f3(r.total)}</td>`;
         const x = r.ap[c.ap];
         if (!x) return '<td class="c-ap"></td>';
-        const det = [x.d != null ? "D " + f3(x.d) : "", x.e != null ? "E " + f3(x.e) : "",
+        const det = [x.d != null ? "D " + f3(x.d) : "", x.e != null ? "E " + (pendiente(x) ? "pend." : f3(x.e)) : "",
           x.pen ? "Pen. " + f3(x.pen) : ""].filter(Boolean).join(" ");
         return `<td class="c-ap"><b>${f3(x.nota)}${x.p ? `<sup>${x.p}º</sup>` : ""}</b><span>${det}</span></td>`;
       });
