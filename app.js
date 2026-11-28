@@ -149,6 +149,26 @@
     return ` <em class="q${q.startsWith("Q") ? "" : " q-r"}" title="${titulo}">${esc(q)}</em>`;
   }
 
+  // Apparatus finals marks of every gymnast of a category, for the all-around
+  // table: "APPARATUS|gymnast" -> Q / R1 / R2 (any section of the apparatus).
+  let marcasCat = null, marcasMapa = null;
+  function marcasDe(c) {
+    if (c === marcasCat) return marcasMapa;
+    const m = new Map();
+    for (const ap of (c ? c.aparatos : [])) {
+      // vault: the finals list is the two-vault ranking ("SALTO"), not "PRIMER SALTO"
+      const secs = [...(c.eventos[ap] || [])].sort((x, y) => (y.modalidad === ap) - (x.modalidad === ap));
+      for (const s of secs) {
+        for (const r of s.filas) {
+          if (!r.q) continue;
+          for (const id of [r.b, r.n]) if (id != null && !m.has(ap + "|" + id)) m.set(ap + "|" + id, r.q);
+        }
+      }
+    }
+    marcasCat = c; marcasMapa = m;
+    return m;
+  }
+
   function quien(r) {
     return `<b>${esc(r.n)}${marcaQ(r)}</b><span>${bandera(r.pais)} ${esc(r.pais)}${r.b != null ? " · " + r.b : ""}</span>`;
   }
@@ -166,7 +186,9 @@
         return `<td class="c-x">${f3(c.val(r))}</td>`;
       });
     } else if (sec.tipo === "general") {
-      firma = [r.p, r.total, ...aps.map((a) => (r.ap[a] ? r.ap[a].nota : ""))].join("|");
+      const mq = marcasDe(categoria());
+      const qDe = (a) => (r.b != null && mq.get(a + "|" + r.b)) || mq.get(a + "|" + r.n);
+      firma = [r.p, r.total, ...aps.map((a) => (r.ap[a] ? r.ap[a].nota : "") + (qDe(a) || ""))].join("|");
       celdas = cols.map((c) => {
         if (c.id === "p") return `<td class="c-p">${puesto(r, empates)}</td>`;
         if (c.id === "n") return `<td class="c-n">${quien(r)}</td>`;
@@ -175,7 +197,7 @@
         if (!x) return '<td class="c-ap"></td>';
         const det = [x.d != null ? "D " + f3(x.d) : "", x.e != null ? "E " + (pendiente(x) ? "pend." : f3(x.e)) : "",
           x.pen ? "Pen. " + f3(x.pen) : ""].filter(Boolean).join(" ");
-        return `<td class="c-ap"><b>${f3(x.nota)}${x.p ? `<sup>${x.p}º</sup>` : ""}</b><span>${det}</span></td>`;
+        return `<td class="c-ap"><b>${f3(x.nota)}${x.p ? `<sup>${x.p}º</sup>` : ""}${marcaQ({ q: qDe(c.ap) })}</b><span>${det}</span></td>`;
       });
     } else {
       firma = [r.p, r.total, ...aps.map((a) => r.ap[a] ?? "")].join("|");
