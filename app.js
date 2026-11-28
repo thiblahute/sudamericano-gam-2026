@@ -65,7 +65,7 @@
   const slug = (c) => `${c.genero.toLowerCase()}-${nivelDe(c).replace(/[^a-z0-9]+/g, "-")}` +
     (repetida(c) ? "-" + c.subdivision : "");
   const etiqueta = (c) => {
-    const n = nivelDe(c);
+    const n = { junior: "juvenil" }[nivelDe(c)] || nivelDe(c); // official JUNIOR = juvenil
     return n.charAt(0).toUpperCase() + n.slice(1) + (repetida(c) ? ` (subdivisión ${c.subdivision})` : "");
   };
   const categoria = () => categorias().find((c) => slug(c) === st.quien) || categorias()[0];
