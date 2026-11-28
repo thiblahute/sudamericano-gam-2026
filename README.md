@@ -24,8 +24,11 @@ Stream overlay (`overlay.html`, used as a web layer in the streaming app):
   until the category's first score, then a 30 s banner for each new score
   of a Chilean gymnast (men by default, `?gen=f` for women).
 - By itself, once the 5th Chilean score of an apparatus is in (`?chi=5`), it
-  shows that apparatus' full table after the score's banner, and the
-  all-around table after the last apparatus.
+  shows that apparatus' full table after the score's banner; after the last
+  apparatus it adds the all-around and team tables as they stand. When the
+  level is over (every gymnast done, or 5 min without a new score after the
+  Chileans finished and others scored since) it shows those two again, final.
+  A level split over subdivisions is counted and shown as one.
 - `scripts/control.py anillas` (or `general`, `equipos`, `stop`) shows a
   full-screen, paged table of every score of that event, once; commands
   expire after 3 minutes.
@@ -33,3 +36,8 @@ Stream overlay (`overlay.html`, used as a web layer in the streaming app):
   (`overlay-version.txt`), so the app never keeps an old copy.
 - `preview.html` shows each overlay state (coming soon card, score banner,
   tables) over a picture or the phone camera, in landscape or portrait.
+
+Supervision during a stream: `scripts/supervise.py --cat INFANTIL` (nohup)
+checks every 15 s that the updater runs (restarts it if not), that every
+official score reaches the live site within 2 min, and the YouTube broadcast
+state; it prints one tagged line per event (CHI, TABLE, STREAM, ALERT, FIXED).

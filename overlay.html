@@ -245,6 +245,11 @@ html, body { margin: 0; background: transparent; overflow: hidden; }
   // Automatic tables: once OBJETIVO country scores exist on an apparatus.
   const OBJETIVO = Math.max(1, Number(q.get("chi")) || 5);
   let completosPrevios = null; // "gender|level|apparatus" complete at the last poll
+  let terminadosPrevios = null; // "gender|level" where every gymnast had every score
+  // Final tables when not every gymnast does every apparatus: once the
+  // country is done, new scores came in and the level is quiet for QUIETO.
+  const QUIETO = (Number(q.get("quieto")) || 300) * 1000;
+  const nivelFirma = new Map(), nivelCambio = new Map(), paisHecho = new Map(), finalHecho = new Set();
   const tablasPendientes = [];
   let ultimosDatos = null;
 
@@ -321,19 +326,40 @@ html, body { margin: 0; background: transparent; overflow: hidden; }
       if (!DEMO) {
         // "gender|level|apparatus" -> the country's gymnasts with a score on
         // it, counted once even when a level is split over subdivisions.
-        const conNota = new Map(), aparatos = new Map();
+        // Also every gymnast of the level, and who is done on each apparatus.
+        const conNota = new Map(), aparatos = new Map(), hechos = new Map(), gimnastas = new Map();
         for (const c of categorias(d)) {
           const nivelKey = [c.genero, nivelDe(c)].join("|");
           aparatos.set(nivelKey, c.aparatos);
+          if (!gimnastas.has(nivelKey)) gimnastas.set(nivelKey, new Set());
           for (const ap of c.aparatos) {
             const k = nivelKey + "|" + ap;
             if (!conNota.has(k)) conNota.set(k, new Set());
+            if (!hechos.has(k)) hechos.set(k, new Set());
             for (const r of (c.eventos[ap] || [])[0]?.filas || []) {
-              if (r.pais === PAIS && r.nota != null) conNota.get(k).add(r.b ?? r.n);
+              const id = r.b ?? r.n;
+              if (r.nota != null || r.x) { hechos.get(k).add(id); gimnastas.get(nivelKey).add(id); }
+              if (r.pais === PAIS && r.nota != null) conNota.get(k).add(id);
             }
           }
         }
         const listos = new Set([...conNota].filter(([, v]) => v.size >= OBJETIVO).map(([k]) => k));
+        const ahoraMs = Date.now();
+        for (const c of categorias(d)) {
+          const nk = [c.genero, nivelDe(c)].join("|");
+          let suma = 0, cuenta = 0;
+          for (const cc of categorias(d)) {
+            if ([cc.genero, nivelDe(cc)].join("|") !== nk) continue;
+            for (const ap of cc.aparatos) for (const r of (cc.eventos[ap] || [])[0]?.filas || []) {
+              if (r.nota != null) { suma += r.nota; cuenta++; }
+            }
+          }
+          const f = cuenta + "|" + suma.toFixed(3);
+          if (nivelFirma.get(nk) !== f) { nivelFirma.set(nk, f); nivelCambio.set(nk, ahoraMs); }
+        }
+        // A level is over once every gymnast seen in it is done on every apparatus.
+        const terminados = new Set([...aparatos].filter(([nk, aps]) => gimnastas.get(nk).size > 0 &&
+          aps.every((a) => hechos.get(nk + "|" + a).size >= gimnastas.get(nk).size)).map(([nk]) => nk));
         if (completosPrevios) {
           const nuevos = [...listos].filter((k) => !completosPrevios.has(k));
           // One apparatus finishing at a time is a rotation; several at once
@@ -343,11 +369,28 @@ html, body { margin: 0; background: transparent; overflow: hidden; }
             tablasPendientes.push({ evento: ap, gen, cat: NIVEL });
             const todos = aparatos.get(gen + "|" + nivel) || [];
             if (todos.every((a) => listos.has(gen + "|" + nivel + "|" + a))) {
-              tablasPendientes.push({ evento: "general", gen, cat: NIVEL });
+              // The country is done: all-around and teams as they stand now
+              // (others may still be finishing their last apparatus).
+              tablasPendientes.push({ evento: "general", gen, cat: NIVEL }, { evento: "equipos", gen, cat: NIVEL });
+              paisHecho.set(gen + "|" + nivel, nivelFirma.get(gen + "|" + nivel));
             }
+          }
+          // Everyone is done: the final all-around and teams, unless they are
+          // already waiting to be shown.
+          for (const nk of aparatos.keys()) {
+            if (finalHecho.has(nk)) continue;
+            const todos = terminados.has(nk) && !terminadosPrevios.has(nk);
+            const quieto = paisHecho.has(nk) && paisHecho.get(nk) !== nivelFirma.get(nk) &&
+              ahoraMs - nivelCambio.get(nk) >= QUIETO;
+            if (!todos && !quieto) continue;
+            finalHecho.add(nk);
+            if (tablasPendientes.some((t) => t.evento === "general")) continue; // already the final one
+            tablasPendientes.push({ evento: "general", gen: nk.split("|")[0], cat: NIVEL },
+              { evento: "equipos", gen: nk.split("|")[0], cat: NIVEL });
           }
         }
         completosPrevios = listos;
+        terminadosPrevios = terminados;
       }
       if (previo && !DEMO) {
         const nuevas = [...ahora].filter(([k, v]) => previo.get(k) !== v.firma).map(([, v]) => v);
