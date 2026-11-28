@@ -26,6 +26,7 @@
     buscar: $("#buscar"), generos: $("#generos"), niveles: $("#niveles"),
     estado: $("#estado"), estadoTxt: $("#estado-txt"), lugar: $("#lugar"),
     titulo: $("#titulo"), sub: $("#sub"), oficial: $("#oficial"), leyendaE: $("#leyenda-e"),
+    pie: $("#pie-texto"),
   };
 
   const st = {
@@ -300,7 +301,12 @@
     const d = st.data;
     if (!d) return;
     const comp = d.competencia;
-    el.titulo.textContent = comp.nombre.replace(/\s+GAM\s+GAF\s*$/i, "");
+    const titulo = comp.nombre.replace(/\s+GAM\s+GAF\s*$/i, "");
+    el.titulo.textContent = titulo;
+    document.title = `Resultados | ${titulo}${/\d{4}$/.test(titulo) ? "" : " " + comp.inicio.slice(0, 4)}`;
+    if (d.final) {
+      el.pie.innerHTML = `Copia de los <a href="${esc(comp.oficial)}" rel="noopener">resultados oficiales de CONSUGISOFT</a>. Si algo no coincide, vale el sitio oficial.`;
+    }
     el.lugar.textContent = comp.lugar.replace(" - ", ", ");
     const f1 = new Date(comp.inicio + "T12:00:00"), f2 = new Date(comp.fin + "T12:00:00");
     const mes = f2.toLocaleDateString("es", { month: "long" });
@@ -317,6 +323,10 @@
     if (!d) {
       el.estadoTxt.textContent = st.error ? "No se pudieron cargar las notas. Reintentando…" : "Cargando notas…";
       if (st.error) el.estado.classList.add("mal");
+      return;
+    }
+    if (d.final) {
+      el.estadoTxt.textContent = "Resultados finales.";
       return;
     }
     const comprobado = Date.parse(d.comprobado);
@@ -388,6 +398,7 @@
   let timer = null;
   function programar() {
     clearTimeout(timer);
+    if (st.data && st.data.final) return; // a finished competition never changes
     if (!document.hidden) timer = setTimeout(() => cargar().finally(programar), POLL_MS);
   }
 

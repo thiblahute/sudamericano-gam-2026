@@ -16,6 +16,7 @@ import os
 import sys
 import ssl
 import time
+import unicodedata
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -23,10 +24,13 @@ from datetime import datetime, timezone
 from urllib.parse import quote
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DATA = os.path.join(ROOT, "data.json")
-STATE = os.path.join(ROOT, ".cache", "state.json")
+# SGAM_COMP / SGAM_OUT let the same script build another competition
+# (the 2025 archive site was built this way).
+OUT = os.environ.get("SGAM_OUT") or ROOT
+DATA = os.path.join(OUT, "data.json")
+STATE = os.path.join(OUT, ".cache", "state.json")
 
-COMP = 152
+COMP = int(os.environ.get("SGAM_COMP", "152"))
 SITE = "https://consugi.consugisoft.com"
 FILES = f"{SITE}/media/resultados/consugi"
 CONCURSOS = ["I", "II", "III", "IV"]
@@ -106,6 +110,20 @@ def rank(x):
     return int(x) if isinstance(x, int) or (isinstance(x, str) and x.isdigit()) else None
 
 
+# Some files give the country as a full name instead of its code.
+IOC = {
+    "ARGENTINA": "ARG", "BOLIVIA": "BOL", "BRASIL": "BRA", "BRAZIL": "BRA", "CHILE": "CHI",
+    "COLOMBIA": "COL", "ECUADOR": "ECU", "PARAGUAY": "PAR", "PERU": "PER", "URUGUAY": "URU",
+    "VENEZUELA": "VEN", "PANAMA": "PAN", "COSTA RICA": "CRC", "GUATEMALA": "GUA", "MEXICO": "MEX",
+    "REPUBLICA DOMINICANA": "DOM", "PUERTO RICO": "PUR", "CUBA": "CUB", "GUYANA": "GUY",
+    "SURINAM": "SUR", "SURINAME": "SUR", "EL SALVADOR": "ESA", "HONDURAS": "HON", "NICARAGUA": "NCA",
+}
+
+
+def plain(s):
+    return unicodedata.normalize("NFD", s).encode("ascii", "ignore").decode().upper().strip()
+
+
 def pais(r, paises):
     full = r.get("equipo__nombre") or r.get("equipo") or ""
     code = r.get("equipo__siglas")
@@ -114,8 +132,11 @@ def pais(r, paises):
         code_part, name = full.split(" - ", 1)
         code = code or code_part
     code = (code or name[:3]).strip().upper()
-    if name and " - " not in name:
-        paises.setdefault(code, name.strip())
+    if len(code) > 3:
+        code = IOC.get(plain(code)) or IOC.get(plain(name)) or code[:3]
+    nice = name.strip()
+    if nice and " - " not in nice and (code not in paises or (paises[code].isupper() and not nice.isupper())):
+        paises[code] = nice
     return code
 
 
