@@ -15,7 +15,9 @@
   Nothing shows on load, and a batch of more than 3 new scores at once
   (a category or the updater starting) is treated as old news.
   Men's scores only by default (?gen=f for women, ?gen=all for both);
-  ?cat=infantil narrows it to one level. ?demo=1 cycles
+  ?cat=infantil narrows it to one level (whole word, so not preinfantil).
+  Until the chosen categories have a first score, a "not started yet"
+  card stays on screen; it goes away for good once scores exist. ?demo=1 cycles
   through existing scores so the layer can be placed and sized.
   Sizes are relative to the widget's width, so it scales with the layer.
 -->
@@ -40,6 +42,8 @@ html, body { margin: 0; background: transparent; overflow: hidden; }
   transition: transform 0.45s ease, opacity 0.45s ease;
 }
 .banda.visible { opacity: 1; transform: none; }
+.espera .quien { padding: 1.3vw 2vw; }
+.espera .nombre { font-size: 3vw; }
 .quien { flex: 1; min-width: 0; padding: 1.3vw 1.8vw; }
 .nombre {
   font-family: "Archivo", sans-serif;
@@ -80,6 +84,10 @@ html, body { margin: 0; background: transparent; overflow: hidden; }
   <div class="aparato"><b id="aparato"></b><span id="detalle"></span></div>
   <div class="nota"><b id="nota"></b><i id="puesto"></i></div>
 </div>
+<div class="banda espera" id="espera">
+  <div class="quien"><div class="nombre" id="espera-titulo">La competencia todavía no comenzó</div>
+  <div class="linea">Las notas aparecerán aquí en vivo</div></div>
+</div>
 <script>
 (() => {
   "use strict";
@@ -116,7 +124,8 @@ html, body { margin: 0; background: transparent; overflow: hidden; }
   let mostrando = false;
 
   function categorias(d) {
-    return d.categorias.filter((c) => (!GEN || c.genero === GEN) && (!NIVEL || nivelDe(c) === NIVEL));
+    const palabra = NIVEL && new RegExp("(^|[^a-z])" + NIVEL.replace(/[^a-z0-9 ]/g, "") + "($|[^a-z])");
+    return d.categorias.filter((c) => (!GEN || c.genero === GEN) && (!palabra || palabra.test(nivelDe(c))));
   }
 
   // Every published apparatus score of the chosen country, keyed per routine.
@@ -170,6 +179,12 @@ html, body { margin: 0; background: transparent; overflow: hidden; }
       const d = await r.json();
       paises = d.paises || {};
       const ahora = notas(d);
+      if (!DEMO) {
+        // Any published score in the chosen categories means it has started.
+        const empezo = categorias(d).some((c) => c.aparatos.some((ap) =>
+          (c.eventos[ap] || []).some((s) => s.filas.some((r) => r.nota != null))));
+        $("espera").classList.toggle("visible", !empezo);
+      }
       if (previo && !DEMO) {
         const nuevas = [...ahora].filter(([k, v]) => previo.get(k) !== v.firma).map(([, v]) => v);
         // One routine at a time gives 1 or 2 new scores; a big batch is a
