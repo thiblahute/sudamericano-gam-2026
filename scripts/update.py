@@ -250,7 +250,8 @@ def refresh_rankings(eventos, when, aps):
                     r = ci[ap][1].get(g["b"])
                     if r:
                         g["ap"][ap] = {"nota": r["nota"], "cuenta": True}
-                notas = sorted(((g["ap"][ap]["nota"], prev[g["b"]], g["b"]) for g in t["g"] if ap in g["ap"]), reverse=True)
+                notas = sorted(((g["ap"][ap]["nota"], prev[g["b"]], g["b"]) for g in t["g"]
+                                if ap in g["ap"] and g["ap"][ap]["nota"] is not None), reverse=True)
                 top = {b for _, _, b in notas[:k]}
                 for g in t["g"]:
                     if ap in g["ap"]:
