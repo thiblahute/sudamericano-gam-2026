@@ -18,7 +18,11 @@
   ?cat=infantil narrows it to one level (whole word, so not preinfantil).
   Until the chosen categories have a first score, a "coming soon" card in
   the competition's graphics stays on screen; it goes away for good once
-  scores exist. ?espera=1 forces it on, to preview it. ?demo=1 cycles
+  scores exist. ?espera=1 forces it on, to preview it.
+  On request (scripts/control.py, via control.json) it shows a full-screen
+  table of every score on one apparatus, paged, then returns to normal by
+  itself. Commands run once and expire after 3 minutes. ?tabla=ANILLAS
+  previews the table. ?demo=1 cycles
   through existing scores so the layer can be placed and sized.
   Sizes are relative to the widget's width, so it scales with the layer.
 -->
@@ -43,6 +47,56 @@ html, body { margin: 0; background: transparent; overflow: hidden; }
   transition: transform 0.45s ease, opacity 0.45s ease;
 }
 .banda.visible { opacity: 1; transform: none; }
+/* full-screen results table, on request; sizes follow the shorter side */
+.tabla {
+  position: fixed;
+  inset: 0;
+  display: none;
+  flex-direction: column;
+  color: #fff;
+  font-family: "Instrument Sans", system-ui, sans-serif;
+  background: #0b3a1c url(img/fondo.jpg) center / cover;
+}
+.tabla.visible { display: flex; }
+.tabla::before { content: ""; position: absolute; inset: 0; background: rgba(4, 30, 14, 0.86); }
+.tabla > * { position: relative; }
+.tabla header { display: flex; align-items: center; gap: 2.5vmin; padding: 3vmin 4vmin 2vmin; }
+.tabla header img { width: 14vmin; height: 14vmin; filter: drop-shadow(0 0.5vmin 1.5vmin rgba(0, 0, 0, 0.5)); }
+.tabla h1 {
+  margin: 0;
+  font-family: "Archivo", sans-serif;
+  font-stretch: 85%;
+  font-weight: 900;
+  font-size: 8vmin;
+  line-height: 1;
+  text-transform: uppercase;
+  color: #ffd52e;
+}
+.tabla .subt { margin-top: 0.8vmin; font-family: "Archivo", sans-serif; font-weight: 700; font-size: 3.4vmin; }
+.tabla .pagina { margin-left: auto; font-family: "Archivo", sans-serif; font-weight: 700; font-size: 3vmin; color: #b9c3d4; }
+.tabla ol { list-style: none; margin: 0; padding: 0 4vmin 3vmin; display: flex; flex-direction: column; gap: 0.9vmin; }
+.tabla li {
+  display: grid;
+  grid-template-columns: 7vmin 1fr 12vmin 11vmin 17vmin;
+  align-items: center;
+  gap: 2vmin;
+  padding: 1.1vmin 2.2vmin;
+  border-radius: 1.2vmin;
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 3.6vmin;
+  font-variant-numeric: tabular-nums;
+}
+.tabla li.total { grid-template-columns: 7vmin 1fr 20vmin; }
+.tabla li.chi { background: rgba(255, 213, 46, 0.24); }
+.tabla li .p { font-family: "Archivo", sans-serif; font-weight: 800; font-size: 4vmin; text-align: center; }
+.tabla li .n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tabla li .n b { font-weight: 700; }
+.tabla li .n span { margin-left: 1.2vmin; font-size: 2.8vmin; color: #c9d1de; }
+.tabla li .x { text-align: right; font-size: 3vmin; color: #c9d1de; }
+.tabla li .nota { text-align: right; font-family: "Archivo", sans-serif; font-stretch: 85%; font-weight: 900; font-size: 4.8vmin; color: #ffd52e; }
+.tabla li.cab { background: none; padding-top: 0; padding-bottom: 0; font-size: 2.4vmin; color: #b9c3d4; }
+.tabla li.cab .x, .tabla li.cab .nota { font-size: 2.4vmin; font-weight: 600; color: #b9c3d4; }
+
 /* "coming soon" card in the competition's own graphics */
 .espera {
   transition: none; /* a static card: shown or not, no animation needed */
@@ -122,6 +176,11 @@ html, body { margin: 0; background: transparent; overflow: hidden; }
   <div class="texto"><div class="titulo" id="espera-titulo">Comienza pronto</div>
   <div class="sub">Comienza pronto</div></div>
 </div>
+<div class="tabla" id="tabla">
+  <header><img src="img/logo.png" alt=""><div><h1 id="tabla-titulo"></h1><div class="subt" id="tabla-sub"></div></div>
+  <div class="pagina" id="tabla-pagina"></div></header>
+  <ol id="tabla-filas"></ol>
+</div>
 <script>
 (() => {
   "use strict";
@@ -156,6 +215,9 @@ html, body { margin: 0; background: transparent; overflow: hidden; }
   let previo = null;      // score key -> values, from the last poll
   const cola = [];
   let mostrando = false;
+  let tablaActiva = false;
+  let tablaTimer = null;
+  let ultimoHecho = 0;
 
   function categorias(d) {
     const palabra = NIVEL && new RegExp("(^|[^a-z])" + NIVEL.replace(/[^a-z0-9 ]/g, "") + "($|[^a-z])");
@@ -196,7 +258,7 @@ html, body { margin: 0; background: transparent; overflow: hidden; }
   }
 
   function siguiente() {
-    if (mostrando || !cola.length) return;
+    if (mostrando || tablaActiva || !cola.length) return;
     mostrando = true;
     pintar(cola.shift());
     $("banda").classList.add("visible");
@@ -232,6 +294,92 @@ html, body { margin: 0; background: transparent; overflow: hidden; }
     } catch (e) {
       return null;
     }
+  }
+
+  const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+  // The results of one event for the category a command names.
+  function tablaDe(d, cmd) {
+    const gen = (cmd.gen || "M").toUpperCase();
+    const cat = (cmd.cat || "").toLowerCase();
+    const palabra = cat && new RegExp("(^|[^a-z])" + cat.replace(/[^a-z0-9 ]/g, "") + "($|[^a-z])");
+    const c = d.categorias.find((x) => (gen === "ALL" || x.genero === gen) && (!palabra || palabra.test(nivelDe(x))));
+    const s = c && (c.eventos[cmd.evento] || [])[0];
+    if (!s || !s.filas.length) return null;
+    const nivel = cat ? cat.charAt(0).toUpperCase() + cat.slice(1) : "";
+    const titulo = cmd.evento === "general" ? "General individual" : cmd.evento === "equipos" ? "Equipos" : (NOMBRE[cmd.evento] || cmd.evento);
+    const sub = [[c.genero === "M" ? "GAM" : "GAF", nivel].filter(Boolean).join(" "), s.concurso === "III" ? "Final" : ""].filter(Boolean).join(" · ");
+    const filas = [...s.filas].sort((a, b) => (a.p ?? 999) - (b.p ?? 999));
+    return { titulo, sub, tipo: s.tipo, filas };
+  }
+
+  function filaHTML(t, r, empates) {
+    const p = r.p == null ? "" : r.p + (empates.get(r.p) > 1 ? "=" : "");
+    if (t.tipo === "equipos") {
+      return `<li class="total"><span class="p">${p}</span><span class="n"><b>${bandera(r.pais)} ${esc(paises[r.pais] || r.pais)}</b></span><span class="nota">${f3(r.total)}</span></li>`;
+    }
+    const quien = `<span class="n"><b>${bandera(r.pais)} ${esc(r.n)}</b><span>${esc(r.pais)}</span></span>`;
+    const chi = r.pais === PAIS ? " chi" : "";
+    if (t.tipo === "general") return `<li class="total${chi}"><span class="p">${p}</span>${quien}<span class="nota">${f3(r.total)}</span></li>`;
+    const pend = r.e === 0 && r.d > 0;
+    return `<li class="${chi.trim()}"><span class="p">${p}</span>${quien}<span class="x">${f3(r.d)}</span>` +
+      `<span class="x">${pend ? "pend." : f3(r.e)}</span><span class="nota">${r.x ? esc(r.x) : f3(r.nota)}</span></li>`;
+  }
+
+  function mostrarTabla(t, seg) {
+    clearTimeout(tablaTimer);
+    tablaActiva = true;
+    $("banda").classList.remove("visible");
+    const porPagina = innerHeight > innerWidth ? 14 : 8;
+    const paginas = [];
+    for (let i = 0; i < t.filas.length; i += porPagina) paginas.push(t.filas.slice(i, i + porPagina));
+    const empates = new Map();
+    t.filas.forEach((r) => r.p != null && empates.set(r.p, (empates.get(r.p) || 0) + 1));
+    const cab = t.tipo === "aparato"
+      ? '<li class="cab"><span></span><span></span><span class="x">D</span><span class="x">E</span><span class="nota">Nota</span></li>'
+      : '<li class="cab total"><span></span><span></span><span class="nota">Total</span></li>';
+    $("tabla-titulo").textContent = t.titulo;
+    $("tabla-sub").textContent = t.sub;
+    let i = 0;
+    const pagina = () => {
+      if (i >= paginas.length) return ocultarTabla();
+      $("tabla-filas").innerHTML = cab + paginas[i].map((r) => filaHTML(t, r, empates)).join("");
+      $("tabla-pagina").textContent = paginas.length > 1 ? `${i + 1}/${paginas.length}` : "";
+      $("tabla").classList.add("visible");
+      i++;
+      tablaTimer = setTimeout(pagina, seg * 1000);
+    };
+    pagina();
+  }
+
+  function ocultarTabla() {
+    clearTimeout(tablaTimer);
+    tablaActiva = false;
+    $("tabla").classList.remove("visible");
+    siguiente();
+  }
+
+  // Commands from scripts/control.py: each runs once, and only while fresh.
+  async function control() {
+    try {
+      const r = await fetch(`control.json?t=${Date.now()}`, { cache: "no-store" });
+      if (!r.ok) return;
+      const cmd = await r.json();
+      if (!cmd || !cmd.id || !cmd.accion) return;
+      let hecho = ultimoHecho;
+      try { hecho = Math.max(hecho, Number(localStorage.getItem("overlay-control-hecho")) || 0); } catch (e) { /* no storage */ }
+      if (cmd.id <= hecho) return;
+      ultimoHecho = cmd.id;
+      try { localStorage.setItem("overlay-control-hecho", String(cmd.id)); } catch (e) { /* no storage */ }
+      if (!(Date.parse(cmd.expira) > Date.now())) return;
+      if (cmd.accion === "parar") return ocultarTabla();
+      if (cmd.accion === "tabla") {
+        const d = await (await fetch(`data.json?t=${Date.now()}`, { cache: "no-store" })).json();
+        paises = d.paises || paises;
+        const t = tablaDe(d, cmd);
+        if (t) mostrarTabla(t, Math.max(4, Math.min(Number(cmd.seg) || 8, 20)));
+      }
+    } catch (e) { /* try again next time */ }
   }
 
   async function demo() {
@@ -272,6 +420,17 @@ html, body { margin: 0; background: transparent; overflow: hidden; }
   else {
     cargar();
     setInterval(cargar, POLL_MS);
+    if (q.get("tabla")) {
+      fetch(`data.json?t=${Date.now()}`, { cache: "no-store" }).then((r) => r.json()).then((d) => {
+        paises = d.paises || {};
+        const t = tablaDe(d, { evento: q.get("tabla").toUpperCase().replace("GENERAL", "general").replace("EQUIPOS", "equipos"),
+          gen: GEN || "ALL", cat: NIVEL });
+        if (t) mostrarTabla(t, Number(q.get("seg")) || 8);
+      }).catch(() => {});
+    } else {
+      control();
+      setInterval(control, 5000);
+    }
   }
 })();
 </script>
