@@ -17,3 +17,14 @@ How it stays live:
 - Each `data.json` commit is pushed and deployed by `.github/workflows/pages.yml`.
 - The page re-reads `data.json` every 10 s and highlights rows that changed.
   If the heartbeat is older than 12 min it says the data may be stale.
+
+Stream overlay (`overlay.html`, used as a web layer in the streaming app):
+
+- `?cat=infantil` shows a "coming soon" card in the competition's graphics
+  until the category's first score, then a 30 s banner for each new score
+  of a Chilean gymnast (men by default, `?gen=f` for women).
+- `scripts/control.py anillas` (or `general`, `equipos`, `stop`) shows a
+  full-screen, paged table of every score of that event, once; commands
+  expire after 3 minutes.
+- The overlay reloads itself when a new version is deployed
+  (`overlay-version.txt`), so the app never keeps an old copy.
