@@ -23,6 +23,9 @@ Stream overlay (`overlay.html`, used as a web layer in the streaming app):
 - `?cat=infantil` shows a "coming soon" card in the competition's graphics
   until the category's first score, then a 30 s banner for each new score
   of a Chilean gymnast (men by default, `?gen=f` for women).
+- By itself, once the 5th Chilean score of an apparatus is in (`?chi=5`), it
+  shows that apparatus' full table after the score's banner, and the
+  all-around table after the last apparatus.
 - `scripts/control.py anillas` (or `general`, `equipos`, `stop`) shows a
   full-screen, paged table of every score of that event, once; commands
   expire after 3 minutes.
