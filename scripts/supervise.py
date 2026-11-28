@@ -245,7 +245,7 @@ class Supervisor:
                 ap = next(iter(nuevos))
                 emit("TABLE", f"{ap} table due now (after the banner)")
                 if listos >= set(APS):
-                    emit("TABLE", f"{self.a.pais} done: General then Equipos due after the {ap} table")
+                    emit("TABLE", f"{self.a.pais} done: after the {ap} table, recap of the other apparatus, then General, then Equipos")
                     self.pais_hecho = firma
             elif len(nuevos) > 1:
                 emit("INFO", f"several apparatus completed at once {sorted(nuevos)}: overlay shows no table (bulk)")

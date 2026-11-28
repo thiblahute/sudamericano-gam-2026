@@ -25,7 +25,8 @@ Stream overlay (`overlay.html`, used as a web layer in the streaming app):
   of a Chilean gymnast (men by default, `?gen=f` for women).
 - By itself, once the 5th Chilean score of an apparatus is in (`?chi=5`), it
   shows that apparatus' full table after the score's banner; after the last
-  apparatus it adds the all-around and team tables as they stand. When the
+  apparatus it adds a recap of the other apparatus, then the all-around and
+  team tables as they stand. `control.py stop` also cancels the queued ones. When the
   level is over (every gymnast done, or 5 min without a new score after the
   Chileans finished and others scored since) it shows those two again, final.
   A level split over subdivisions is counted and shown as one.

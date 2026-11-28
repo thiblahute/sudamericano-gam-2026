@@ -369,8 +369,10 @@ html, body { margin: 0; background: transparent; overflow: hidden; }
             tablasPendientes.push({ evento: ap, gen, cat: NIVEL });
             const todos = aparatos.get(gen + "|" + nivel) || [];
             if (todos.every((a) => listos.has(gen + "|" + nivel + "|" + a))) {
-              // The country is done: all-around and teams as they stand now
-              // (others may still be finishing their last apparatus).
+              // The country is done: a recap of the other apparatus, then the
+              // all-around and teams as they stand now (others may still be
+              // finishing their last apparatus).
+              for (const a of todos) if (a !== ap) tablasPendientes.push({ evento: a, gen, cat: NIVEL });
               tablasPendientes.push({ evento: "general", gen, cat: NIVEL }, { evento: "equipos", gen, cat: NIVEL });
               paisHecho.set(gen + "|" + nivel, nivelFirma.get(gen + "|" + nivel));
             }
@@ -508,7 +510,7 @@ html, body { margin: 0; background: transparent; overflow: hidden; }
       ultimoHecho = cmd.id;
       try { localStorage.setItem("overlay-control-hecho", String(cmd.id)); } catch (e) { /* no storage */ }
       if (!(Date.parse(cmd.expira) > Date.now())) return;
-      if (cmd.accion === "parar") return ocultarTabla();
+      if (cmd.accion === "parar") { tablasPendientes.length = 0; return ocultarTabla(); }
       if (cmd.accion === "tabla") {
         const d = await (await fetch(`data.json?t=${Date.now()}`, { cache: "no-store" })).json();
         paises = d.paises || paises;
