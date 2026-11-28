@@ -86,6 +86,7 @@ class Supervisor:
         self.restarts = []
         self.updlog_pos = os.path.getsize(UPDLOG) if os.path.exists(UPDLOG) else 0
         self.overlay_v = None
+        self.fallos = 0
 
     def alert(self, key, msg):
         if key not in self.alerted:
@@ -134,6 +135,13 @@ class Supervisor:
         for line in lines:
             if re.search(r"failed|unreachable|rejected|Traceback|Error|behind", line):
                 emit("INFO", "updater: " + line.strip())
+            if "update.py failed" in line:
+                self.fallos += 1
+                if self.fallos >= 3:
+                    self.alert("updater-failing", f"updater failed {self.fallos} times in a row: {line.strip()}")
+            elif re.search(r"pushed|results changed|heartbeat", line):
+                self.fallos = 0
+                self.clear("updater-failing", "updater working again")
 
     # --- official files vs live site ----------------------------------
     def official(self):
@@ -194,17 +202,18 @@ class Supervisor:
         return cats
 
     def versions(self, d):
+        # Busy moments change the data faster than a deploy takes, so compare
+        # how old the live data is against the updater's latest change.
         try:
-            mine = json.load(open(os.path.join(UPDATER, "data.json"))).get("version")
+            mine = json.load(open(os.path.join(UPDATER, "data.json")))
         except (OSError, ValueError):
             return
-        if mine == d.get("version"):
-            self.version_diff_since = None
-            self.clear("version", "live site has the updater's latest data again")
-            return
-        self.version_diff_since = self.version_diff_since or time.time()
-        if time.time() - self.version_diff_since > 180:
-            self.alert("version", f"live data {d.get('version')} differs from the updater's {mine} for 3+ min")
+        t = lambda x: datetime.strptime(x, "%Y-%m-%dT%H:%M:%SZ").timestamp() if x else 0
+        atraso = t(mine.get("cambio")) - t(d.get("cambio"))
+        if atraso > 150:
+            self.alert("version", f"live site {int(atraso)}s behind the updater's latest data")
+        else:
+            self.clear("version", "live site close to the updater's latest data again")
 
     # --- the overlay's rules, replayed ---------------------------------
     def overlay_rules(self, cats):

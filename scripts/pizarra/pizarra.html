@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Pizarra</title>
+<!--
+  Full-screen scoreboard for the stream's backup feed (scripts/pizarra/emitir.py):
+  cycles through every apparatus table of the level, then the all-around and
+  teams, using the live overlay's own tables, with the live banner layer on top.
+  ?cat=infantil&gen=m&seg=7
+-->
+<style>
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #07170d; }
+body::before {
+  content: ""; position: fixed; inset: 0;
+  background: linear-gradient(rgba(5, 38, 17, 0.55), rgba(5, 38, 17, 0.85)),
+    url(https://thiblahute.github.io/sudamericano-gam-2026/img/fondo.jpg) center / cover;
+}
+iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; }
+#banda { z-index: 2; }
+</style>
+</head>
+<body>
+<iframe id="tabla" title="tabla"></iframe>
+<iframe id="banda" title="banners"></iframe>
+<script>
+(() => {
+  const BASE = "https://thiblahute.github.io/sudamericano-gam-2026/";
+  const q = new URLSearchParams(location.search);
+  const CAT = (q.get("cat") || "infantil").toLowerCase();
+  const GEN = (q.get("gen") || "m").toUpperCase();
+  const SEG = Math.max(4, Number(q.get("seg")) || 7);
+  const ORDEN = ["SUELO", "ARZONES", "ANILLAS", "SALTO", "PARALELAS", "BARRA", "ASIMETRICAS", "VIGA", "general", "equipos"];
+  const palabra = new RegExp("(^|[^a-z])" + CAT + "($|[^a-z])");
+  const nivel = (c) => c.id.toLowerCase().replace(/\bga[mf]\b/g, "").trim();
+
+  // banners for new scores, never tables (chi=99)
+  document.getElementById("banda").src = `${BASE}overlay.html?cat=${CAT}&gen=${GEN.toLowerCase()}&chi=99`;
+
+  let i = 0;
+  async function siguiente() {
+    let espera = 3000;
+    try {
+      const d = await (await fetch(`${BASE}data.json?t=${Date.now()}`, { cache: "no-store" })).json();
+      const cats = d.categorias.filter((c) => c.genero === GEN && palabra.test(nivel(c)));
+      const filas = (ev) => Math.max(0, ...cats.map((c) => ((c.eventos[ev] || [])[0]?.filas || []).length));
+      const lista = ORDEN.filter((ev) => filas(ev) > 0);
+      if (lista.length) {
+        const ev = lista[i++ % lista.length];
+        const paginas = Math.ceil(filas(ev) / 8);
+        document.getElementById("tabla").src =
+          `${BASE}overlay.html?cat=${CAT}&gen=${GEN.toLowerCase()}&chi=99&tabla=${ev}&seg=${SEG}&_=${Date.now()}`;
+        espera = paginas * SEG * 1000 + 1500;
+      }
+    } catch (e) { /* retry soon */ }
+    setTimeout(siguiente, espera);
+  }
+  siguiente();
+})();
+</script>
+</body>
+</html>
