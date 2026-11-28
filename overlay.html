@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Notas en vivo (overlay)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Instrument+Sans:wght@400..700&display=swap" rel="stylesheet">
+<!--
+  Overlay for a streaming app's web widget (PRISM "Web", OBS browser source).
+  Transparent page; when a new score of a gymnast from ?pais= (default CHI)
+  is published, a banner slides in at the bottom for ?seg= seconds (20).
+  ?gen=m|f and ?cat=infantil narrow it to one category. ?demo=1 cycles
+  through existing scores so the layer can be placed and sized.
+  Sizes are relative to the widget's width, so it scales with the layer.
+-->
+<style>
+html, body { margin: 0; background: transparent; overflow: hidden; }
+.banda {
+  position: fixed;
+  left: 2.5vw;
+  right: 2.5vw;
+  bottom: 2.5vw;
+  display: flex;
+  align-items: stretch;
+  color: #e9edf4;
+  font-family: "Instrument Sans", system-ui, sans-serif;
+  background: rgba(16, 24, 38, 0.93);
+  border-left: 0.9vw solid #ffd52e;
+  border-radius: 0.9vw;
+  overflow: hidden;
+  box-shadow: 0 0.6vw 2vw rgba(0, 0, 0, 0.4);
+  opacity: 0;
+  transform: translateY(130%);
+  transition: transform 0.45s ease, opacity 0.45s ease;
+}
+.banda.visible { opacity: 1; transform: none; }
+.quien { flex: 1; min-width: 0; padding: 1.3vw 1.8vw; }
+.nombre {
+  font-family: "Archivo", sans-serif;
+  font-stretch: 85%;
+  font-weight: 800;
+  font-size: 3.6vw;
+  line-height: 1.05;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.linea { margin-top: 0.4vw; font-size: 2vw; color: #b9c3d4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.aparato { display: flex; flex-direction: column; justify-content: center; padding: 1.3vw 1.8vw; text-align: right; }
+.aparato b {
+  font-family: "Archivo", sans-serif;
+  font-weight: 800;
+  font-size: 2.6vw;
+  color: #ffd52e;
+  white-space: nowrap;
+}
+.aparato span { margin-top: 0.3vw; font-size: 1.9vw; color: #b9c3d4; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nota { display: flex; align-items: center; gap: 1vw; padding: 0 2.2vw; background: rgba(255, 213, 46, 0.12); }
+.nota b {
+  font-family: "Archivo", sans-serif;
+  font-stretch: 80%;
+  font-weight: 900;
+  font-size: 6.4vw;
+  line-height: 1;
+  color: #ffd52e;
+  font-variant-numeric: tabular-nums;
+}
+.nota i { font-style: normal; font-family: "Archivo", sans-serif; font-weight: 700; font-size: 2.8vw; }
+</style>
+</head>
+<body>
+<div class="banda" id="banda" aria-live="polite">
+  <div class="quien"><div class="nombre" id="nombre"></div><div class="linea" id="linea"></div></div>
+  <div class="aparato"><b id="aparato"></b><span id="detalle"></span></div>
+  <div class="nota"><b id="nota"></b><i id="puesto"></i></div>
+</div>
+<script>
+(() => {
+  "use strict";
+  const q = new URLSearchParams(location.search);
+  const PAIS = (q.get("pais") || "CHI").toUpperCase();
+  const GEN = (q.get("gen") || "").toUpperCase();
+  const NIVEL = (q.get("cat") || "").toLowerCase();
+  const DEMO = q.has("demo");
+  const SHOW_MS = Math.max(5, Number(q.get("seg")) || 20) * 1000;
+  const POLL_MS = 8000;
+  const MAX_COLA = 3;
+
+  const NOMBRE = {
+    SUELO: "Suelo", ARZONES: "Arzones", ANILLAS: "Anillas", SALTO: "Salto",
+    PARALELAS: "Paralelas", BARRA: "Barra", ASIMETRICAS: "Asimétricas", VIGA: "Viga",
+  };
+  const ISO2 = {
+    ARG: "AR", BOL: "BO", BRA: "BR", CHI: "CL", COL: "CO", ECU: "EC", PAR: "PY",
+    PER: "PE", URU: "UY", VEN: "VE", PAN: "PA", CRC: "CR", GUA: "GT", MEX: "MX",
+  };
+  const $ = (id) => document.getElementById(id);
+  const f3 = (n) => (n == null ? "" : n.toFixed(3));
+  const norm = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const nivelDe = (c) => norm(c.id).replace(/\bga[mf]\b/g, "").trim();
+  const bandera = (code) => {
+    const iso = ISO2[code];
+    return iso ? String.fromCodePoint(...[...iso].map((c) => 0x1f1a5 + c.charCodeAt(0))) : "";
+  };
+
+  let paises = {};
+  let previo = null;      // score key -> values, from the last poll
+  let categoriasPrevias = new Set();
+  const cola = [];
+  let mostrando = false;
+
+  function categorias(d) {
+    return d.categorias.filter((c) => (!GEN || c.genero === GEN) && (!NIVEL || nivelDe(c) === NIVEL));
+  }
+
+  // Every published apparatus score of the chosen country, keyed per routine.
+  function notas(d) {
+    const out = new Map();
+    for (const c of categorias(d)) {
+      const general = c.eventos.general[0] ? c.eventos.general[0].filas : [];
+      for (const ap of c.aparatos) {
+        for (const s of c.eventos[ap] || []) {
+          for (const r of s.filas) {
+            if (r.pais !== PAIS || (r.nota == null && !r.x)) continue;
+            const g = general.find((x) => (r.b != null && x.b === r.b) || x.n === r.n);
+            out.set([c.genero, c.id, c.subdivision, ap, s.concurso, s.modalidad, r.b ?? r.n].join("|"), {
+              firma: [r.nota, r.d, r.e, r.pen, r.x, r.p].join("|"),
+              cat: c.genero + "|" + c.id + "|" + c.subdivision, ap, s, r, g,
+            });
+          }
+        }
+      }
+    }
+    return out;
+  }
+
+  function pintar(v) {
+    const { ap, s, r, g } = v;
+    $("nombre").textContent = `${bandera(r.pais)} ${r.n}`;
+    const general = g && g.total != null ? `General: ${g.p ? g.p + "º, " : ""}${f3(g.total)}` : "";
+    $("linea").textContent = [paises[r.pais] || r.pais, general].filter(Boolean).join(" · ");
+    $("aparato").textContent = (NOMBRE[ap] || ap) + (s.concurso === "III" ? ", final" : "");
+    const pend = r.e === 0 && r.d > 0;
+    $("detalle").textContent = [r.d != null ? "D " + f3(r.d) : "", r.e != null ? "E " + (pend ? "pend." : f3(r.e)) : "",
+      r.pen ? "Pen. " + f3(r.pen) : ""].filter(Boolean).join("   ");
+    $("nota").textContent = r.x || f3(r.nota);
+    $("puesto").textContent = r.p ? r.p + "º" : "";
+  }
+
+  function siguiente() {
+    if (mostrando || !cola.length) return;
+    mostrando = true;
+    pintar(cola.shift());
+    $("banda").classList.add("visible");
+    setTimeout(() => {
+      $("banda").classList.remove("visible");
+      setTimeout(() => { mostrando = false; siguiente(); }, 700);
+    }, cola.length ? Math.min(SHOW_MS, 10000) : SHOW_MS);
+  }
+
+  async function cargar() {
+    try {
+      const r = await fetch(`data.json?t=${Date.now()}`, { cache: "no-store" });
+      if (!r.ok) return null;
+      const d = await r.json();
+      paises = d.paises || {};
+      const ahora = notas(d);
+      if (previo && !DEMO) {
+        for (const [k, v] of ahora) {
+          // A category seen for the first time is a baseline, not news.
+          if (categoriasPrevias.has(v.cat) && previo.get(k) !== v.firma) cola.push(v);
+        }
+        while (cola.length > MAX_COLA) cola.shift();
+        siguiente();
+      }
+      previo = new Map([...ahora].map(([k, v]) => [k, v.firma]));
+      categoriasPrevias = new Set([...ahora.values()].map((v) => v.cat));
+      for (const c of categorias(d)) categoriasPrevias.add(c.genero + "|" + c.id + "|" + c.subdivision);
+      return ahora;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  async function demo() {
+    const ahora = await cargar();
+    let lista = ahora ? [...ahora.values()] : [];
+    if (!lista.length) {
+      lista = [{ ap: "ANILLAS", s: { concurso: "I" },
+        r: { n: "SAUNIER Simon", pais: PAIS, nota: 9.2, d: 10, e: 0.8, p: 3 }, g: { p: 4, total: 47.534 } }];
+    }
+    let i = 0;
+    const tick = () => { cola.push(lista[i++ % lista.length]); siguiente(); };
+    tick();
+    setInterval(tick, SHOW_MS + 1500);
+  }
+
+  if (DEMO) demo();
+  else {
+    cargar();
+    setInterval(cargar, POLL_MS);
+  }
+})();
+</script>
+</body>
+</html>
