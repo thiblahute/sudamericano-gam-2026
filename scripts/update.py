@@ -347,45 +347,80 @@ def nivel(cat):
     return NIVEL.index(base) if base in NIVEL else len(NIVEL)
 
 
+def fila_id(r):
+    return r.get("b") or r.get("n") or r.get("pais")
+
+
+def merge_sections(sec, other):
+    """Add the rows of another subdivision's copy of the same results.
+
+    CONSUGISOFT copies a level's files into its other subdivisions: a copy
+    with the same gymnasts adds nothing (the newest file is used). Rows of
+    gymnasts the newest file lacks (a level really split in two) are added
+    and the places computed again."""
+    if not other or not other["filas"]:
+        return sec
+    ids = {fila_id(r) for r in sec["filas"]}
+    extra = [r for r in other["filas"] if fila_id(r) not in ids]
+    if extra:
+        sec["filas"] = sec["filas"] + extra
+        competition_rank(sec["filas"], (lambda r: r.get("nota")) if sec["tipo"] == "aparato"
+                         else (lambda r: r.get("total")))
+    return sec
+
+
 def build(state):
     paises = {}
     categorias = []
+    # One category per level and gender, whatever subdivisions hold its files.
+    niveles = {}
     for sub, cat, gen in state["grupos"]:
+        if has_data(state, sub, cat, gen):
+            niveles.setdefault((cat, gen), []).append(sub)
+    for (cat, gen), subs in niveles.items():
         aps = GENEROS[gen][1]
-        best = {}  # (concurso, modalidad) -> (last-modified, query, file apparatus)
-        for conc, ap, u in group_urls(sub, cat, gen):
-            entry = state["files"].get(u)
-            if not entry:
-                continue
-            try:
-                doc = json.loads(entry["body"])
-            except ValueError:
-                continue
-            try:
-                lm = email.utils.parsedate_to_datetime(entry.get("lm")).timestamp()
-            except (TypeError, ValueError):
-                lm = 0
-            # The same ranking (all-around, team) is published in every
-            # apparatus file, regenerated at different times: keep the newest.
-            for q in doc.get("query") or []:
-                if q.get("list"):
-                    key = (conc, q.get("modalidad"))
-                    if key not in best or lm > best[key][0]:
-                        best[key] = (lm, q, ap)
+        cands = {}  # (concurso, modalidad) -> [(last-modified, query, file apparatus, sub)]
+        for sub in subs:
+            for conc, ap, u in group_urls(sub, cat, gen):
+                entry = state["files"].get(u)
+                if not entry:
+                    continue
+                try:
+                    doc = json.loads(entry["body"])
+                except ValueError:
+                    continue
+                try:
+                    lm = email.utils.parsedate_to_datetime(entry.get("lm")).timestamp()
+                except (TypeError, ValueError):
+                    lm = 0
+                for q in doc.get("query") or []:
+                    if q.get("list"):
+                        cands.setdefault((conc, q.get("modalidad")), []).append((lm, q, ap, sub))
         eventos = {e: [] for e in ["general", "equipos"] + aps}
         when = {}
-        for (conc, _), (lm, q, ap) in sorted(best.items()):
+        for (conc, _), lst in sorted(cands.items(), key=lambda kv: (kv[0][0], kv[0][1] or "")):
+            # The same ranking (all-around, team) is published in every
+            # apparatus file, regenerated at different times: keep the newest
+            # per subdivision, then the newest subdivision first.
+            por_sub = {}
+            for item in sorted(lst, key=lambda x: -x[0]):
+                por_sub.setdefault(item[3], item)
+            partes = sorted(por_sub.values(), key=lambda x: -x[0])
+            lm, q, ap, sub = partes[0]
             sec = section(q, conc, paises, aps)
-            if sec and sec["filas"]:
-                sec["oficial"] = official_url(sub, cat, gen, conc, ap)
-                when[id(sec)] = lm
-                eventos[sec.pop("evento")].append(sec)
+            if not sec or not sec["filas"]:
+                continue
+            for _, q2, _, _ in partes[1:]:
+                sec = merge_sections(sec, section(q2, conc, paises, aps))
+            sec["oficial"] = official_url(sub, cat, gen, conc, ap)
+            when[id(sec)] = lm
+            eventos[sec.pop("evento")].append(sec)
         if not any(eventos[ap] for ap in aps):
-            continue  # a stale all-around/team copy without apparatus results
+            continue
         refresh_rankings(eventos, when, aps)
         for secs in eventos.values():
             secs.sort(key=lambda x: -CONCURSOS.index(x["concurso"]))
-        categorias.append({"id": cat, "subdivision": sub, "genero": gen, "aparatos": aps,
+        categorias.append({"id": cat, "subdivision": min(subs), "genero": gen, "aparatos": aps,
                            "e": e_tipo(eventos, aps), "eventos": eventos})
     categorias.sort(key=lambda c: (c["genero"] != "M", nivel(c["id"]), c["subdivision"]))
     comp = state.get("competencia") or {}
