@@ -287,10 +287,17 @@ class Supervisor:
         if not url:
             return None, out
         st, body, _ = get(url)
-        fechas = re.findall(r"PROGRAM-DATE-TIME:(\S+)", body.decode(errors="replace")) if st == 200 else []
-        if not fechas:
+        # The time is stamped only every few segments: newest = last stamp plus
+        # the durations of the segments that follow it.
+        fin = None
+        for line in (body.decode(errors="replace").splitlines() if st == 200 else []):
+            if line.startswith("#EXT-X-PROGRAM-DATE-TIME:"):
+                fin = datetime.fromisoformat(line.split(":", 1)[1].strip().replace("Z", "+00:00")).timestamp()
+            elif line.startswith("#EXTINF:") and fin is not None:
+                fin += float(line[8:].split(",")[0] or 0)
+        if fin is None:
             return None, "playlist unreadable"
-        return datetime.fromisoformat(fechas[-1].replace("Z", "+00:00")).timestamp(), out
+        return fin, out
 
     def stream_state(self):
         """live / waiting / ended, and whether video is still arriving. YouTube
