@@ -275,24 +275,36 @@ class Supervisor:
 
     # --- stream ----------------------------------------------------------
     def stream_state(self):
+        """live / waiting / ended, and whether video is still arriving: the
+        newest segment of the broadcast's HLS playlist must be recent."""
         if time.time() - self.stream_at < STREAM_EVERY:
             return
         self.stream_at = time.time()
         try:
-            p = subprocess.run(["yt-dlp", "--no-warnings", "--socket-timeout", "20", "--print", "live_status", STREAM],
-                               capture_output=True, text=True, timeout=60)
+            p = subprocess.run(["yt-dlp", "--no-warnings", "--socket-timeout", "20", "-f", "232/best",
+                                "-g", STREAM], capture_output=True, text=True, timeout=60)
             out = (p.stdout + p.stderr).strip()
         except (subprocess.TimeoutExpired, OSError) as e:
             out = str(e)
-        if "is_live" in out:
-            st = "live"
-        elif "will begin" in out or "is_upcoming" in out or "Premieres" in out:
+        url = next((l for l in out.splitlines() if l.startswith("http")), None)
+        if url:
+            st_, body, _ = get(url)
+            fechas = re.findall(r"PROGRAM-DATE-TIME:(\S+)", body.decode(errors="replace")) if st_ == 200 else []
+            if fechas:
+                ultimo = datetime.fromisoformat(fechas[-1].replace("Z", "+00:00")).timestamp()
+                if time.time() - ultimo < 45:
+                    st = "live, video arriving"
+                else:
+                    st = f"live but NO new video since {datetime.fromtimestamp(ultimo).strftime('%H:%M:%S')}"
+            else:
+                st = "live (playlist unreadable)"
+        elif "will begin" in out or "is_upcoming" in out:
             st = "waiting (not live)"
-        elif "post_live" in out or "was_live" in out:
+        elif "post_live" in out or "was_live" in out or "has ended" in out:
             st = "ended"
         else:
             st = "unknown"
-        if st != self.stream and not (st == "unknown" and self.stream):
+        if st != self.stream and not (st.startswith(("unknown", "live (playlist")) and self.stream):
             emit("STREAM", st)
             self.stream = st
 
