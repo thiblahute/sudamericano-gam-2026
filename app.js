@@ -141,15 +141,23 @@
   // E 0.000 then is a missing value, not a perfect routine.
   const pendiente = (r) => r.e === 0 && r.d > 0;
 
+  // Official qualification mark for the apparatus finals: Q finalist, R1/R2 reserve.
+  function marcaQ(r) {
+    if (!r.q) return "";
+    const q = String(r.q);
+    const titulo = q.startsWith("Q") ? "Clasificado a la final" : "Reserva para la final";
+    return ` <em class="q${q.startsWith("Q") ? "" : " q-r"}" title="${titulo}">${esc(q)}</em>`;
+  }
+
   function quien(r) {
-    return `<b>${esc(r.n)}</b><span>${bandera(r.pais)} ${esc(r.pais)}${r.b != null ? " · " + r.b : ""}</span>`;
+    return `<b>${esc(r.n)}${marcaQ(r)}</b><span>${bandera(r.pais)} ${esc(r.pais)}${r.b != null ? " · " + r.b : ""}</span>`;
   }
 
   function filaHTML(r, sec, cols, empates, key, nuevas, aps) {
     let celdas;
     let firma;
     if (sec.tipo === "aparato") {
-      firma = [r.p, r.nota, r.d, r.e, r.pen, r.bon, r.x].join("|");
+      firma = [r.p, r.nota, r.d, r.e, r.pen, r.bon, r.x, r.q].join("|");
       celdas = cols.map((c) => {
         if (c.id === "p") return `<td class="c-p">${puesto(r, empates)}</td>`;
         if (c.id === "n") return `<td class="c-n">${quien(r)}</td>`;

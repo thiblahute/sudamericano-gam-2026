@@ -161,6 +161,7 @@ def apparatus_rows(rows, paises):
             "nota": num(r.get("nota_final")), "d": num(r.get("dificultad")),
             "e": num(r.get("ejecución_final")), "pen": num(r.get("neutrales")) or None,
             "bon": num(r.get("bonus")) or None, "x": r.get("didnt") or None,
+            "q": (r.get("q") or "").strip() or None,  # official: Q finalist, R1/R2 reserve
         })
     return out
 
