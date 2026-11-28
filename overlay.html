@@ -11,7 +11,9 @@
 <!--
   Overlay for a streaming app's web widget (PRISM "Web", OBS browser source).
   Transparent page; when a new score of a gymnast from ?pais= (default CHI)
-  is published, a banner slides in at the bottom for ?seg= seconds (20).
+  is published, a banner slides in at the bottom for ?seg= seconds (30).
+  Nothing shows on load, and a batch of more than 3 new scores at once
+  (a category or the updater starting) is treated as old news.
   ?gen=m|f and ?cat=infantil narrow it to one category. ?demo=1 cycles
   through existing scores so the layer can be placed and sized.
   Sizes are relative to the widget's width, so it scales with the layer.
@@ -85,7 +87,7 @@ html, body { margin: 0; background: transparent; overflow: hidden; }
   const GEN = (q.get("gen") || "").toUpperCase();
   const NIVEL = (q.get("cat") || "").toLowerCase();
   const DEMO = q.has("demo");
-  const SHOW_MS = Math.max(5, Number(q.get("seg")) || 20) * 1000;
+  const SHOW_MS = Math.max(5, Number(q.get("seg")) || 30) * 1000;
   const POLL_MS = 8000;
   const MAX_COLA = 3;
 
@@ -108,7 +110,6 @@ html, body { margin: 0; background: transparent; overflow: hidden; }
 
   let paises = {};
   let previo = null;      // score key -> values, from the last poll
-  let categoriasPrevias = new Set();
   const cola = [];
   let mostrando = false;
 
@@ -127,8 +128,7 @@ html, body { margin: 0; background: transparent; overflow: hidden; }
             if (r.pais !== PAIS || (r.nota == null && !r.x)) continue;
             const g = general.find((x) => (r.b != null && x.b === r.b) || x.n === r.n);
             out.set([c.genero, c.id, c.subdivision, ap, s.concurso, s.modalidad, r.b ?? r.n].join("|"), {
-              firma: [r.nota, r.d, r.e, r.pen, r.x, r.p].join("|"),
-              cat: c.genero + "|" + c.id + "|" + c.subdivision, ap, s, r, g,
+              firma: [r.nota, r.d, r.e, r.pen, r.x].join("|"), ap, s, r, g,
             });
           }
         }
@@ -158,7 +158,7 @@ html, body { margin: 0; background: transparent; overflow: hidden; }
     setTimeout(() => {
       $("banda").classList.remove("visible");
       setTimeout(() => { mostrando = false; siguiente(); }, 700);
-    }, cola.length ? Math.min(SHOW_MS, 10000) : SHOW_MS);
+    }, SHOW_MS);
   }
 
   async function cargar() {
@@ -169,16 +169,14 @@ html, body { margin: 0; background: transparent; overflow: hidden; }
       paises = d.paises || {};
       const ahora = notas(d);
       if (previo && !DEMO) {
-        for (const [k, v] of ahora) {
-          // A category seen for the first time is a baseline, not news.
-          if (categoriasPrevias.has(v.cat) && previo.get(k) !== v.firma) cola.push(v);
-        }
+        const nuevas = [...ahora].filter(([k, v]) => previo.get(k) !== v.firma).map(([, v]) => v);
+        // One routine at a time gives 1 or 2 new scores; a big batch is a
+        // category or the updater (re)starting: old news, show nothing.
+        if (nuevas.length <= MAX_COLA) cola.push(...nuevas);
         while (cola.length > MAX_COLA) cola.shift();
         siguiente();
       }
       previo = new Map([...ahora].map(([k, v]) => [k, v.firma]));
-      categoriasPrevias = new Set([...ahora.values()].map((v) => v.cat));
-      for (const c of categorias(d)) categoriasPrevias.add(c.genero + "|" + c.id + "|" + c.subdivision);
       return ahora;
     } catch (e) {
       return null;

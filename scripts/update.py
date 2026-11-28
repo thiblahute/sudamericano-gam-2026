@@ -426,9 +426,11 @@ def main():
         if not discover(state):
             log("official site unreachable")
             return 1
-    # Between scans, only poll the groups that actually have results.
-    grupos = state["grupos"] if fresh_scan else [g for g in state["grupos"] if has_data(state, *g)]
-    urls = [u for g in (grupos or state["grupos"]) for _, _, u in group_urls(*g)]
+    # Between scans, poll every file of the groups that have results, and the
+    # apparatus results (concurso I) of the others, so the first scores of a
+    # category that starts later still show up within one cycle.
+    urls = [u for g in state["grupos"] for conc, _, u in group_urls(*g)
+            if fresh_scan or conc == "I" or has_data(state, *g)]
     with ThreadPoolExecutor(16) as ex:
         got = list(ex.map(lambda u: fetch(u, state["files"].get(u)), urls))
     if not any(ok for _, ok in got):
