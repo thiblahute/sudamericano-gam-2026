@@ -329,6 +329,10 @@
       el.estadoTxt.textContent = "Resultados finales.";
       return;
     }
+    if (d.pausa) { // set by hand between competition days; the updater drops it
+      el.estadoTxt.textContent = d.pausa;
+      return;
+    }
     const comprobado = Date.parse(d.comprobado);
     if (Date.now() - comprobado > STALE_MS) {
       el.estadoTxt.textContent = `Sin actualizar desde las ${hora(comprobado)}: las notas pueden no estar al día.`;
