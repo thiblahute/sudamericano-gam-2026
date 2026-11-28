@@ -244,7 +244,7 @@ html, body { margin: 0; background: transparent; overflow: hidden; }
   let ultimoHecho = 0;
   // Automatic tables: once OBJETIVO country scores exist on an apparatus.
   const OBJETIVO = Math.max(1, Number(q.get("chi")) || 5);
-  let completosPrevios = null; // "category|apparatus" complete at the last poll
+  let completosPrevios = null; // "gender|level|apparatus" complete at the last poll
   const tablasPendientes = [];
   let ultimosDatos = null;
 
@@ -319,27 +319,35 @@ html, body { margin: 0; background: transparent; overflow: hidden; }
       }
       ultimosDatos = d;
       if (!DEMO) {
-        const listos = new Map(); // "category|apparatus" -> category
+        // "gender|level|apparatus" -> the country's gymnasts with a score on
+        // it, counted once even when a level is split over subdivisions.
+        const conNota = new Map(), aparatos = new Map();
         for (const c of categorias(d)) {
+          const nivelKey = [c.genero, nivelDe(c)].join("|");
+          aparatos.set(nivelKey, c.aparatos);
           for (const ap of c.aparatos) {
-            const s = (c.eventos[ap] || [])[0];
-            const n = s ? s.filas.filter((r) => r.pais === PAIS && r.nota != null).length : 0;
-            if (n >= OBJETIVO) listos.set([c.genero, c.id, c.subdivision, ap].join("|"), c);
+            const k = nivelKey + "|" + ap;
+            if (!conNota.has(k)) conNota.set(k, new Set());
+            for (const r of (c.eventos[ap] || [])[0]?.filas || []) {
+              if (r.pais === PAIS && r.nota != null) conNota.get(k).add(r.b ?? r.n);
+            }
           }
         }
+        const listos = new Set([...conNota].filter(([, v]) => v.size >= OBJETIVO).map(([k]) => k));
         if (completosPrevios) {
-          const nuevos = [...listos.keys()].filter((k) => !completosPrevios.has(k));
+          const nuevos = [...listos].filter((k) => !completosPrevios.has(k));
           // One apparatus finishing at a time is a rotation; several at once
           // is a bulk load (category appearing, updater restart): ignore.
           if (nuevos.length === 1) {
-            const [gen, , , ap] = nuevos[0].split("|");
-            const c = listos.get(nuevos[0]);
+            const [gen, nivel, ap] = nuevos[0].split("|");
             tablasPendientes.push({ evento: ap, gen, cat: NIVEL });
-            const hechos = c.aparatos.filter((a) => listos.has([c.genero, c.id, c.subdivision, a].join("|")));
-            if (hechos.length === c.aparatos.length) tablasPendientes.push({ evento: "general", gen, cat: NIVEL });
+            const todos = aparatos.get(gen + "|" + nivel) || [];
+            if (todos.every((a) => listos.has(gen + "|" + nivel + "|" + a))) {
+              tablasPendientes.push({ evento: "general", gen, cat: NIVEL });
+            }
           }
         }
-        completosPrevios = new Set(listos.keys());
+        completosPrevios = listos;
       }
       if (previo && !DEMO) {
         const nuevas = [...ahora].filter(([k, v]) => previo.get(k) !== v.firma).map(([, v]) => v);
@@ -363,13 +371,28 @@ html, body { margin: 0; background: transparent; overflow: hidden; }
     const gen = (cmd.gen || "M").toUpperCase();
     const cat = (cmd.cat || "").toLowerCase();
     const palabra = cat && new RegExp("(^|[^a-z])" + cat.replace(/[^a-z0-9 ]/g, "") + "($|[^a-z])");
-    const c = d.categorias.find((x) => (gen === "ALL" || x.genero === gen) && (!palabra || palabra.test(nivelDe(x))));
-    const s = c && (c.eventos[cmd.evento] || [])[0];
-    if (!s || !s.filas.length) return null;
+    const seccion = (x) => (x.eventos[cmd.evento] || [])[0];
+    const cands = d.categorias.filter((x) => (gen === "ALL" || x.genero === gen) &&
+      (!palabra || palabra.test(nivelDe(x))) && seccion(x)?.filas.length);
+    if (!cands.length) return null;
+    const c = cands[0], s = seccion(c);
+    let filas = s.filas;
+    if (cands.length > 1) {
+      // A level split over subdivisions: one table with everyone, ranked
+      // again by score (equal scores share a rank), each gymnast once.
+      const valor = (r) => (s.tipo === "aparato" ? r.nota : r.total) ?? -1;
+      const uno = new Map();
+      for (const x of cands) for (const r of seccion(x).filas) {
+        const k = r.b ?? r.n ?? r.pais;
+        if (!uno.has(k)) uno.set(k, r);
+      }
+      filas = [...uno.values()].sort((a, b) => valor(b) - valor(a));
+      filas = filas.map((r) => ({ ...r, p: valor(r) < 0 ? null : 1 + filas.findIndex((o) => valor(o) === valor(r)) }));
+    }
     const nivel = cat ? cat.charAt(0).toUpperCase() + cat.slice(1) : "";
     const titulo = cmd.evento === "general" ? "General individual" : cmd.evento === "equipos" ? "Equipos" : (NOMBRE[cmd.evento] || cmd.evento);
     const sub = [[c.genero === "M" ? "GAM" : "GAF", nivel].filter(Boolean).join(" "), s.concurso === "III" ? "Final" : ""].filter(Boolean).join(" · ");
-    const filas = [...s.filas].sort((a, b) => (a.p ?? 999) - (b.p ?? 999));
+    filas = [...filas].sort((a, b) => (a.p ?? 999) - (b.p ?? 999));
     return { titulo, sub, tipo: s.tipo, filas };
   }
 
