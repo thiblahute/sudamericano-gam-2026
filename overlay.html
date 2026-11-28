@@ -250,6 +250,24 @@ html, body { margin: 0; background: transparent; overflow: hidden; }
   const nivel = NIVEL ? NIVEL.charAt(0).toUpperCase() + NIVEL.slice(1) : "";
   $("espera-titulo").textContent = [GEN === "M" ? "GAM" : GEN === "F" ? "GAF" : "", nivel].filter(Boolean).join(" ") || "Sudamericano 2026";
 
+  // Streaming apps cache the page: check every minute whether a newer overlay
+  // was published and reload with a fresh URL if so. The version only covers
+  // the overlay itself, so score updates never trigger a reload.
+  const VERSION = "__OVERLAY_V__";
+  if (!VERSION.startsWith("__")) {
+    setInterval(async () => {
+      try {
+        const r = await fetch(`overlay-version.txt?t=${Date.now()}`, { cache: "no-store" });
+        const v = r.ok ? (await r.text()).trim() : "";
+        if (v && v !== VERSION) {
+          const p = new URLSearchParams(location.search);
+          p.set("_v", v);
+          location.replace(location.pathname + "?" + p.toString());
+        }
+      } catch (e) { /* offline: try again next minute */ }
+    }, 60000);
+  }
+
   if (DEMO) demo();
   else {
     cargar();
