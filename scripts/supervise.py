@@ -87,6 +87,7 @@ class Supervisor:
         self.updlog_pos = os.path.getsize(UPDLOG) if os.path.exists(UPDLOG) else 0
         self.overlay_v = None
         self.fallos = 0
+        self.historia = []         # (version, change time) of the updater's data
 
     def alert(self, key, msg):
         if key not in self.alerted:
@@ -202,18 +203,28 @@ class Supervisor:
         return cats
 
     def versions(self, d):
-        # Busy moments change the data faster than a deploy takes, so compare
-        # how old the live data is against the updater's latest change.
+        """How long ago the oldest change that is not on the live site yet was
+        made by the updater (busy moments keep the live one deploy behind,
+        quiet ones make timestamps far apart: neither is a delay)."""
         try:
             mine = json.load(open(os.path.join(UPDATER, "data.json")))
         except (OSError, ValueError):
             return
-        t = lambda x: datetime.strptime(x, "%Y-%m-%dT%H:%M:%SZ").timestamp() if x else 0
-        atraso = t(mine.get("cambio")) - t(d.get("cambio"))
-        if atraso > 150:
-            self.alert("version", f"live site {int(atraso)}s behind the updater's latest data")
+        t = lambda x: datetime.strptime(x, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp() if x else 0
+        if not self.historia or self.historia[-1][0] != mine.get("version"):
+            self.historia.append((mine.get("version"), t(mine.get("cambio"))))
+            self.historia = self.historia[-200:]
+        vistos = [v for v, _ in self.historia]
+        if d.get("version") == vistos[-1]:
+            atraso = 0
+        elif d.get("version") in vistos:
+            atraso = time.time() - self.historia[vistos.index(d.get("version")) + 1][1]
         else:
-            self.clear("version", "live site close to the updater's latest data again")
+            atraso = time.time() - self.historia[0][1]
+        if atraso > 150:
+            self.alert("version", f"live site missing changes made {int(atraso)}s ago")
+        else:
+            self.clear("version", "live site up to date again")
 
     # --- the overlay's rules, replayed ---------------------------------
     def overlay_rules(self, cats):
