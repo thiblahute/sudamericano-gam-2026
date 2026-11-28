@@ -4,7 +4,7 @@
 #
 #   fondo.sh pizarra     scoreboard loop (every apparatus, General, Equipos)
 #   fondo.sh oficial     the official CONSUGI stream, untouched
-#   fondo.sh vuelta      one scoreboard round, then the official stream
+#   fondo.sh vuelta [N]  N scoreboard rounds (default 1), then the official stream
 #   fondo.sh stop        nothing (do this before the phone starts again)
 #   fondo.sh estado      what is running
 #
@@ -55,14 +55,17 @@ case "${1:-estado}" in
   oficial) parar; oficial; log "official stream on";;
   vuelta)
     if [ "${2:-}" != "--ya" ]; then
+      n=${2:-1}
       parar
-      nohup "$0" vuelta --ya >> "$LOGS/sudamericano-fondo.log" 2>&1 &
-      log "one scoreboard round, then the official stream"
+      nohup "$0" vuelta --ya "$n" >> "$LOGS/sudamericano-fondo.log" 2>&1 &
+      log "$n scoreboard round(s), then the official stream"
       exit 0
     fi
+    n=${3:-1}
     pizarra
     s=$(vuelta_segundos); s=${s:-130}
-    log "scoreboard round of ${s}s"
+    s=$(( (s - 10) * n + 10 ))
+    log "$n scoreboard round(s), ${s}s"
     sleep "$s"
     pkill -f 'pizarra/emitir.py'; pkill -f 'use_wallclock_as_timestamps'; sleep 1
     oficial
