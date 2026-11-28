@@ -225,7 +225,7 @@
       : sec.tipo === "equipos" ? "Equipos"
       : NOMBRE[st.ev] + (n > 1 && sec.modalidad !== st.ev ? ", " + sec.modalidad.toLowerCase() : "");
     let cuenta = `${sec.filas.length} ${sec.tipo === "equipos" ? "equipos" : "gimnastas"}`;
-    if (sec.tipo === "aparato" && total && sec.filas.length < total) cuenta = `${sec.filas.length} de ${total} gimnastas`;
+    if (sec.tipo === "aparato" && sec.concurso === "I" && total && sec.filas.length < total) cuenta = `${sec.filas.length} de ${total} gimnastas`;
     let meta = `${textoConcurso(sec)}. ${cuenta}. <a href="${esc(sec.oficial)}" rel="noopener">Ver en el sitio oficial</a>`;
     if (sec.adelantado && sec.adelantado.length) {
       meta += `<br><span class="adelantado">Incluye las últimas notas de ${sec.adelantado.map((a) => NOMBRE[a] || a).join(", ")}` +
@@ -290,7 +290,7 @@
     const c = categoria();
     el.chips.innerHTML = eventosDe(c).map((ev) => {
       const secs = c ? c.eventos[ev] || [] : [];
-      const n = secs.length ? secs[0].filas.length : 0;
+      const n = secs.reduce((m, s) => Math.max(m, s.filas.length), 0);
       const cls = ["chip", n ? "" : "vacio", st.nuevos.has(ev) ? "nuevo" : ""].filter(Boolean).join(" ");
       return `<a class="${cls}" href="${hashDe(c, ev)}"${ev === st.ev ? ' aria-current="page"' : ""}>` +
         `${NOMBRE[ev] || ev}${n ? `<small>${n}</small>` : ""}</a>`;
