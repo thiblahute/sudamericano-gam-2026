@@ -31,3 +31,5 @@ Stream overlay (`overlay.html`, used as a web layer in the streaming app):
   expire after 3 minutes.
 - The overlay reloads itself when a new version is deployed
   (`overlay-version.txt`), so the app never keeps an old copy.
+- `preview.html` shows each overlay state (coming soon card, score banner,
+  tables) over a picture or the phone camera, in landscape or portrait.

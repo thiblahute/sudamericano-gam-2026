@@ -27,7 +27,7 @@ jobs:
       - name: Assemble site
         run: |
           mkdir _site
-          cp index.html style.css app.js data.json overlay.html control.json _site/ && cp -r img _site/
+          cp index.html style.css app.js data.json overlay.html preview.html control.json _site/ && cp -r img _site/
           v=$(cat app.js style.css | sha1sum | cut -c1-8)
           sed -i "s/__V__/$v/g" _site/index.html
           ov=$(cat overlay.html img/* | sha1sum | cut -c1-8)
