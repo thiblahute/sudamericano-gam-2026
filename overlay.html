@@ -22,7 +22,10 @@
   On request (scripts/control.py, via control.json) it shows a full-screen
   table of every score on one apparatus, paged, then returns to normal by
   itself. Commands run once and expire after 3 minutes. ?tabla=ANILLAS
-  previews the table. ?demo=1 cycles
+  previews the table. It also does this by itself: when the ?chi= th
+  (default 5th) score of the country's gymnasts on an apparatus is
+  published, after that score's banner; and after the country's last
+  apparatus it adds the all-around table. ?demo=1 cycles
   through existing scores so the layer can be placed and sized.
   Sizes are relative to the widget's width, so it scales with the layer.
 -->
@@ -218,6 +221,11 @@ html, body { margin: 0; background: transparent; overflow: hidden; }
   let tablaActiva = false;
   let tablaTimer = null;
   let ultimoHecho = 0;
+  // Automatic tables: once OBJETIVO country scores exist on an apparatus.
+  const OBJETIVO = Math.max(1, Number(q.get("chi")) || 5);
+  let completosPrevios = null; // "category|apparatus" complete at the last poll
+  const tablasPendientes = [];
+  let ultimosDatos = null;
 
   function categorias(d) {
     const palabra = NIVEL && new RegExp("(^|[^a-z])" + NIVEL.replace(/[^a-z0-9 ]/g, "") + "($|[^a-z])");
@@ -258,7 +266,14 @@ html, body { margin: 0; background: transparent; overflow: hidden; }
   }
 
   function siguiente() {
-    if (mostrando || tablaActiva || !cola.length) return;
+    if (mostrando || tablaActiva) return;
+    if (!cola.length) {
+      const cmd = tablasPendientes.shift();
+      const t = cmd && ultimosDatos && tablaDe(ultimosDatos, cmd);
+      if (t) mostrarTabla(t, 8);
+      else if (tablasPendientes.length) siguiente();
+      return;
+    }
     mostrando = true;
     pintar(cola.shift());
     $("banda").classList.add("visible");
@@ -280,6 +295,30 @@ html, body { margin: 0; background: transparent; overflow: hidden; }
         const empezo = categorias(d).some((c) => c.aparatos.some((ap) =>
           (c.eventos[ap] || []).some((s) => s.filas.some((r) => r.nota != null))));
         $("espera").classList.toggle("visible", !empezo || q.has("espera"));
+      }
+      ultimosDatos = d;
+      if (!DEMO) {
+        const listos = new Map(); // "category|apparatus" -> category
+        for (const c of categorias(d)) {
+          for (const ap of c.aparatos) {
+            const s = (c.eventos[ap] || [])[0];
+            const n = s ? s.filas.filter((r) => r.pais === PAIS && r.nota != null).length : 0;
+            if (n >= OBJETIVO) listos.set([c.genero, c.id, c.subdivision, ap].join("|"), c);
+          }
+        }
+        if (completosPrevios) {
+          const nuevos = [...listos.keys()].filter((k) => !completosPrevios.has(k));
+          // One apparatus finishing at a time is a rotation; several at once
+          // is a bulk load (category appearing, updater restart): ignore.
+          if (nuevos.length === 1) {
+            const [gen, , , ap] = nuevos[0].split("|");
+            const c = listos.get(nuevos[0]);
+            tablasPendientes.push({ evento: ap, gen, cat: NIVEL });
+            const hechos = c.aparatos.filter((a) => listos.has([c.genero, c.id, c.subdivision, a].join("|")));
+            if (hechos.length === c.aparatos.length) tablasPendientes.push({ evento: "general", gen, cat: NIVEL });
+          }
+        }
+        completosPrevios = new Set(listos.keys());
       }
       if (previo && !DEMO) {
         const nuevas = [...ahora].filter(([k, v]) => previo.get(k) !== v.firma).map(([, v]) => v);
