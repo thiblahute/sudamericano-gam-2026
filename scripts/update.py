@@ -151,18 +151,38 @@ def cell(s):
             "pen": num(pen) or None, "bon": num(bon) or None, "p": rank(rk.strip())}
 
 
+def varios(v):
+    """Two-vault rankings put both vaults in one field: "12.567\n11.967"."""
+    if isinstance(v, str) and "\n" in v.strip():
+        partes = [num(x) for x in v.split("\n") if x.strip()]
+        return partes if partes and None not in partes else None
+    return None
+
+
 def apparatus_rows(rows, paises):
     out = []
     for r in rows:
         p = r.get("puestoSalto") if r.get("puestoSalto") is not None else r.get("puesto")
-        out.append({
+        fila = {
             "p": rank(p), "n": (r.get("participante") or "").strip(),
             "b": r.get("numero_gimnasta"), "pais": pais(r, paises),
             "nota": num(r.get("nota_final")), "d": num(r.get("dificultad")),
             "e": num(r.get("ejecución_final")), "pen": num(r.get("neutrales")) or None,
             "bon": num(r.get("bonus")) or None, "x": r.get("didnt") or None,
             "q": (r.get("q") or "").strip() or None,  # official: Q finalist, R1/R2 reserve
-        })
+        }
+        saltos = varios(r.get("nota_final"))
+        if saltos:
+            # vault final / its qualification: ranked on the average of the vaults
+            fila["saltos"] = [{"nota": n, "d": d, "e": e} for n, d, e in
+                              zip(saltos, varios(r.get("dificultad")) or [None] * len(saltos),
+                                  varios(r.get("ejecución_final")) or [None] * len(saltos))]
+            fila["nota"] = round(sum(saltos) / len(saltos) + 1e-9, 3)
+            fila["d"] = fila["e"] = None
+            # here "puesto" is the rank on the average ("puestoSalto" is the 1st vault's)
+            if r.get("puesto") is not None:
+                fila["p"] = rank(r.get("puesto"))
+        out.append(fila)
     return out
 
 

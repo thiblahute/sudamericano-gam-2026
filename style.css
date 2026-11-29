@@ -286,3 +286,13 @@ tr.gimnasta td.c-p { font-size: 12px; color: var(--apagado); font-weight: 500; }
   vertical-align: 1px;
 }
 .q.q-r { background: #b7791f; }
+
+/* finals day */
+.medalla { margin-right: 2px; font-size: 0.95em; }
+.finalistas ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.finalistas li { display: flex; align-items: baseline; gap: 6px; padding: 7px 10px; border-radius: 8px; background: var(--panel, rgba(255,255,255,0.04)); }
+.finalistas li.chi { outline: 1px solid rgba(255, 213, 46, 0.45); }
+.finalistas li .q { margin-left: 0; }
+.finalistas li span { color: var(--apagado); font-size: 13px; margin-left: auto; white-space: nowrap; }
+.c-nota .saltos { display: block; margin-top: 1px; font-size: 11.5px; font-weight: 500; color: var(--apagado); white-space: nowrap; }
+.c-nota .saltos small { font-size: 10.5px; }

@@ -102,6 +102,11 @@
         { id: "d", label: "D", cls: "c-x", val: (r) => r.d, title: "Dificultad" },
         { id: "e", label: "E", cls: "c-x", val: (r) => r.e, asc: deduce,
           title: deduce ? "Deducciones de ejecución" : "Nota de ejecución" }];
+      if (sec.filas.length && sec.filas.every((r) => r.saltos)) {
+        // two-vault ranking: the note is the average, each vault is shown under it
+        cols.splice(3, 2);
+        cols[2] = { ...cols[2], label: "Promedio", title: "Promedio de los 2 saltos" };
+      }
       if (sec.filas.some((r) => r.pen)) cols.push({ id: "pen", label: "Pen.", cls: "c-x", val: (r) => r.pen, asc: true, title: "Penalización" });
       if (sec.filas.some((r) => r.bon)) cols.push({ id: "bon", label: "Bon.", cls: "c-x", val: (r) => r.bon, title: "Bonificación" });
       return cols;
@@ -132,10 +137,14 @@
     return norm(texto).includes(st.q);
   }
 
-  function puesto(r, empates) {
+  const MEDALLA = { 1: "🥇", 2: "🥈", 3: "🥉" };
+  function puesto(r, empates, medallas) {
     if (r.p == null) return "";
-    return r.p + (empates.get(r.p) > 1 ? '<i title="Empate">=</i>' : "");
+    const m = medallas && MEDALLA[r.p] ? `<span class="medalla">${MEDALLA[r.p]}</span>` : "";
+    return m + r.p + (empates.get(r.p) > 1 ? '<i title="Empate">=</i>' : "");
   }
+  // final rankings: apparatus finals (III), all-around (II) and teams (IV)
+  const esFinal = (sec) => ["II", "III", "IV"].includes(sec.concurso);
 
   // The official site sometimes publishes D before the execution panel:
   // E 0.000 then is a missing value, not a perfect routine.
@@ -177,11 +186,15 @@
     let celdas;
     let firma;
     if (sec.tipo === "aparato") {
-      firma = [r.p, r.nota, r.d, r.e, r.pen, r.bon, r.x, r.q].join("|");
+      firma = [r.p, r.nota, r.d, r.e, r.pen, r.bon, r.x, r.q, JSON.stringify(r.saltos || "")].join("|");
       celdas = cols.map((c) => {
-        if (c.id === "p") return `<td class="c-p">${puesto(r, empates)}</td>`;
+        if (c.id === "p") return `<td class="c-p">${puesto(r, empates, esFinal(sec))}</td>`;
         if (c.id === "n") return `<td class="c-n">${quien(r)}</td>`;
-        if (c.id === "nota") return `<td class="c-nota">${r.x ? esc(r.x) : f3(r.nota)}</td>`;
+        if (c.id === "nota") {
+          const det = r.saltos ? r.saltos.map((x, i) => `<span class="saltos">${i + 1}º ${f3(x.nota)}` +
+            (x.d != null ? ` <small>D ${x.d.toFixed(1)}</small>` : "") + "</span>").join("") : "";
+          return `<td class="c-nota">${r.x ? esc(r.x) : f3(r.nota)}${det}</td>`;
+        }
         if (c.id === "e" && pendiente(r)) return '<td class="c-x" title="Ejecución todavía no publicada">pend.</td>';
         return `<td class="c-x">${f3(c.val(r))}</td>`;
       });
@@ -190,7 +203,7 @@
       const qDe = (a) => (r.b != null && mq.get(a + "|" + r.b)) || mq.get(a + "|" + r.n);
       firma = [r.p, r.total, ...aps.map((a) => (r.ap[a] ? r.ap[a].nota : "") + (qDe(a) || ""))].join("|");
       celdas = cols.map((c) => {
-        if (c.id === "p") return `<td class="c-p">${puesto(r, empates)}</td>`;
+        if (c.id === "p") return `<td class="c-p">${puesto(r, empates, esFinal(sec))}</td>`;
         if (c.id === "n") return `<td class="c-n">${quien(r)}</td>`;
         if (c.id === "total") return `<td class="c-total">${f3(r.total)}</td>`;
         const x = r.ap[c.ap];
@@ -203,7 +216,7 @@
       firma = [r.p, r.total, ...aps.map((a) => r.ap[a] ?? "")].join("|");
       const abierto = st.abiertos.has(r.pais) || (st.q && r.g.some((g) => norm(g.n).includes(st.q)));
       celdas = cols.map((c) => {
-        if (c.id === "p") return `<td class="c-p">${puesto(r, empates)}</td>`;
+        if (c.id === "p") return `<td class="c-p">${puesto(r, empates, esFinal(sec))}</td>`;
         if (c.id === "n") {
           return `<td class="c-n"><button class="desplegar" data-equipo="${esc(r.pais)}" aria-expanded="${abierto}">` +
             `<b>${bandera(r.pais)} ${esc(paisNombre(r.pais))}</b></button><span>${r.g.length} gimnastas</span></td>`;
@@ -251,9 +264,14 @@
     sec.filas.forEach((r) => r.p != null && empates.set(r.p, (empates.get(r.p) || 0) + 1));
     const filas = ordenar(sec.filas.filter((r) => coincide(r, sec)), cols, o);
 
+    const hayFinal = (c.eventos[st.ev] || []).some((x) => x.concurso === "III");
+    const dosSaltos = st.ev === "SALTO" && sec.concurso === "I" && n > 1;
     const titulo = sec.tipo === "general" ? "General individual"
       : sec.tipo === "equipos" ? "Equipos"
-      : NOMBRE[st.ev] + (n > 1 && sec.modalidad !== st.ev ? ", " + sec.modalidad.toLowerCase() : "");
+      : dosSaltos ? (sec.modalidad === "SALTO" ? "Salto · Clasificación a la final (promedio de 2 saltos)"
+        : "Salto · Primer salto (cuenta para el general)")
+      : NOMBRE[st.ev] + (n > 1 && sec.modalidad !== st.ev ? ", " + sec.modalidad.toLowerCase() : "") +
+        (sec.concurso === "III" ? " · Final" : hayFinal ? " · Clasificación" : "");
     let cuenta = `${sec.filas.length} ${sec.tipo === "equipos" ? "equipos" : "gimnastas"}`;
     if (sec.tipo === "aparato" && sec.concurso === "I" && total && sec.filas.length < total) cuenta = `${sec.filas.length} de ${total} gimnastas`;
     let meta = `${textoConcurso(sec)}. ${cuenta}. <a href="${esc(sec.oficial)}" rel="noopener">Ver en el sitio oficial</a>`;
@@ -276,6 +294,27 @@
       (filas.length ? (ancha ? `<div class="desplazable">${tabla}</div>` : tabla) : vacio) + "</section>";
   }
 
+  // Before the apparatus final has scores: who is in it, from the official marks.
+  function finalistasHTML(c, secs) {
+    if (secs.some((x) => x.concurso === "III")) return "";
+    const q = [...secs].filter((x) => x.concurso === "I" && x.filas.some((r) => r.q))
+      .sort((x, y) => (y.modalidad === st.ev) - (x.modalidad === st.ev))[0];
+    if (!q) return "";
+    const filas = [...q.filas].filter((r) => r.q).sort((a, b) => (a.q > b.q) - (a.q < b.q) || (a.p ?? 99) - (b.p ?? 99));
+    const li = filas.map((r) => `<li${r.pais === "CHI" ? ' class="chi"' : ""}>${marcaQ(r)} <b>${esc(r.n)}</b> ` +
+      `<span>${bandera(r.pais)} ${esc(r.pais)} · ${r.x ? esc(r.x) : f3(r.nota)}</span></li>`).join("");
+    return `<section class="seccion finalistas"><h2>${esc(NOMBRE[st.ev] || st.ev)} · Final</h2>` +
+      `<p class="meta">Todavía sin notas: aparecerán aquí en cuanto se publiquen. Clasificados (Q) y reservas (R) según el sitio oficial, con su nota de clasificación${st.ev === "SALTO" ? " (promedio de 2 saltos)" : ""}.</p>` +
+      `<ol>${li}</ol></section>`;
+  }
+
+  // sections of the current event: final first, then (vault) the two-vault
+  // qualification, then the rest
+  function seccionesDe(c) {
+    const orden = (x) => (x.concurso === "III" ? 0 : x.modalidad === st.ev ? 1 : 2);
+    return [...(c.eventos[st.ev] || [])].sort((x, y) => orden(x) - orden(y));
+  }
+
   function pintarContenido() {
     const c = categoria();
     if (!c) {
@@ -284,12 +323,12 @@
         : `<p class="aviso">${st.error ? "No se pudieron cargar las notas. Reintentando…" : "Cargando notas…"}</p>`;
       return;
     }
-    const secs = c.eventos[st.ev] || [];
+    const secs = seccionesDe(c);
     const general = c.eventos.general[0];
     const total = general ? general.filas.length : 0;
     const nuevas = new Map();
     el.contenido.innerHTML = secs.length
-      ? secs.map((s, i) => seccionHTML(c, s, i, secs.length, total, nuevas)).join("")
+      ? finalistasHTML(c, secs) + secs.map((s, i) => seccionHTML(c, s, i, secs.length, total, nuevas)).join("")
       : `<p class="aviso">Todavía no hay notas de ${esc(NOMBRE[st.ev] || st.ev)}. Aparecerán aquí solas en cuanto se publiquen.</p>`;
     st.firmas = nuevas;
     st.vista = vistaActual();
@@ -458,7 +497,7 @@
     if (o.col === col) o.dir = -o.dir;
     else {
       const c = categoria();
-      const sec = c.eventos[st.ev][Number(key.split("|")[2])];
+      const sec = seccionesDe(c)[Number(key.split("|")[2])];
       const def = columnas(sec, c).find((x) => x.id === col);
       o.col = col;
       o.dir = def && def.asc ? 1 : -1;
